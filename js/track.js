@@ -22,7 +22,8 @@ const CTRL = [
 export const FACE_X = 430;   // the Sleeper's mouth stands here, facing the oncoming road
 export const SKULL_X = 285;  // and the tunnel leaves the skull here
 
-function sampleSpline() {
+function sampleSpline(plan, scale) {
+  const CTRL = plan.map(p => [p[0] * scale, p[1] * scale, ...p.slice(2)]);
   const n = CTRL.length, out = [], K = 40;
   for (let i = 0; i < n; i++) {
     const p = [-1, 0, 1, 2].map(k => CTRL[mod(i + k, n)]);
@@ -52,36 +53,51 @@ function resample(pts, count) {
 }
 const blur = (arr, passes) => { const n = arr.length; for (let p = 0; p < passes; p++) { const c = arr.slice(); for (let i = 0; i < n; i++) arr[i] = (c[(i + n - 1) % n] + 2 * c[i] + c[(i + 1) % n]) / 4; } return arr; };
 
-export function buildTrack() {
-  let [pts, L] = resample(sampleSpline());
-  for (const c of [0, 1, 2]) { const col = blur(pts.map(p => p[c]), c === 2 ? 220 : 60); pts.forEach((p, i) => p[c] = col[i]); }
+// The first circuit. Every circuit is a plan like this one: control points, and what each stretch is made of.
+//   verge: metres of run-off   narrow: walls close in, no extra room outside corners   hard: solid run-off, otherwise mu/roll
+//   bridge: the road stands on nothing   echo: sound rings   tunnel(T, i): under cover, and dark
+export const SEA = {
+  id: 'sea', name: 'THE DRAINED SEA', laps: 3, ctrl: CTRL,
+  zones: [{ name: ZONE_NAMES[0], verge: 6, mu: .62, roll: .11 }, { name: ZONE_NAMES[1], verge: 6 }, { name: ZONE_NAMES[2], verge: 6 }, { name: ZONE_NAMES[3], verge: 3, hard: 1 }, { name: ZONE_NAMES[4], verge: 6, bridge: 1 }],
+  tunnel: (T, i) => T.zone[i] === Z.MOUTH && T.x[i] < FACE_X && T.x[i] > SKULL_X,
+  tour: [[[2045, 5.5, 2.2], [40, 0, 6]], [[868, -5, 1.4], [980, 0, 26]], [[1500, 6, 6], [1640, -30, 30]], [[455, -4, 1.0], [520, 2, 9]], [[1180, 4.5, 1.4], [1262, 0, 16]], [[150, -5, 1.2], [215, 0, 6]], [[1700, 5, 2.5], [1610, -90, 34]]],
+};
+
+export function buildTrack(def = SEA) {
+  let [pts, L] = resample(sampleSpline(def.ctrl, def.k || 1)); const zs = def.zones;
+  for (const c of [0, 1, 2]) { const col = blur(pts.map(p => p[c]), c === 2 ? def.smoothY ?? 220 : def.smoothXZ ?? 60); pts.forEach((p, i) => p[c] = col[i]); }
   [pts, L] = resample(pts);
   const N = pts.length, ds = L / N, F = () => new Float32Array(N);
-  const T = { N, L, ds, x: F(), y: F(), z: F(), tx: F(), tz: F(), hw: F(), k: F(), bank: F(), grade: F(), kerb: F(), wallL: F(), wallR: F(), zone: new Uint8Array(N), tunnel: F(), bridge: F() };
-  pts.forEach((p, i) => { T.x[i] = p[0]; T.z[i] = p[1]; T.y[i] = p[2]; T.hw[i] = p[3]; T.zone[i] = p[4]; });
+  const T = { N, L, ds, x: F(), y: F(), z: F(), tx: F(), tz: F(), hw: F(), k: F(), bank: F(), grade: F(), kerb: F(), wallL: F(), wallR: F(), zone: new Uint8Array(N), tunnel: F(), bridge: F(), echo: F() };
+  pts.forEach((p, i) => { T.x[i] = p[0]; T.z[i] = p[1]; T.y[i] = p[2]; T.hw[i] = p[3]; T.zone[i] = def.zoneAt ? def.zoneAt(p[0] / (def.k || 1), p[1] / (def.k || 1), p[4]) : p[4]; });
   for (let i = 0; i < N; i++) {
     const a = (i + N - 1) % N, b = (i + 1) % N, dx = T.x[b] - T.x[a], dz = T.z[b] - T.z[a], l = Math.hypot(dx, dz);
     T.tx[i] = dx / l; T.tz[i] = dz / l; T.grade[i] = (T.y[b] - T.y[a]) / l;
   }
   const k = []; for (let i = 0; i < N; i++) { const a = (i + N - 1) % N, b = (i + 1) % N; k[i] = (T.tx[a] * T.tz[b] - T.tz[a] * T.tx[b]) / (2 * ds); }
   T.k.set(blur(k, 6));
-  T.bank.set(blur(Array.from(T.k, v => -clamp(v * 6.5, -.085, .085)), 40));
+  T.bank.set(blur(Array.from(T.k, v => -clamp(v * 6.5, -(def.bank ?? .085), def.bank ?? .085)), 40));
   const kb = blur(Array.from(T.k, v => Math.abs(v) > .0075 ? 1 : 0), 12);
-  const br = blur(Array.from(T.zone, z => z === Z.SEA ? 1 : 0), 6);
+  const br = blur(Array.from(T.zone, z => zs[z].bridge ? 1 : 0), 6);
   for (let i = 0; i < N; i++) {
-    T.tunnel[i] = T.zone[i] === Z.MOUTH && T.x[i] < FACE_X && T.x[i] > SKULL_X ? 1 : 0;
+    T.tunnel[i] = def.tunnel?.(T, i) ? 1 : 0; T.echo[i] = T.tunnel[i] || zs[T.zone[i]].echo ? 1 : 0;
     T.kerb[i] = kb[i] > .4 ? 1 : 0; T.bridge[i] = br[i];
   }
   // Verge: how much run-off before the wall. Generous outside corners, none on the viaduct.
   const vl = [], vr = [];
   for (let i = 0; i < N; i++) {
-    const narrow = T.tunnel[i] || T.bridge[i] > .3, base = narrow ? 1.3 : T.zone[i] === Z.STAIRS ? 3 : 6;
+    const z = zs[T.zone[i]], tight = T.tunnel[i] || T.bridge[i] > .3, narrow = tight || z.narrow, base = tight ? 1.3 : z.verge;
     const out = narrow ? .5 : clamp(Math.abs(T.k[(i + N - 14) % N]) * 500, 0, 6);
     vl[i] = base + (T.k[(i + N - 14) % N] > 0 ? out : 0); vr[i] = base + (T.k[(i + N - 14) % N] < 0 ? out : 0);
   }
   blur(vl, 30); blur(vr, 30);
   for (let i = 0; i < N; i++) { T.wallL[i] = T.hw[i] + vl[i]; T.wallR[i] = T.hw[i] + vr[i]; }
 
+  racingLine(T); return equip(T, def);
+}
+// The parts that cannot be posted between threads.
+export function equip(T, def) {
+  const { N, ds } = T, zs = def.zones; T.def = def;
   // World position at sample index i (fractional), lateral d (+ = right).
   T.at = (fi, d = 0, h = 0) => {
     fi = mod(fi, N); const i = Math.floor(fi) % N, j = (i + 1) % N, f = fi - Math.floor(fi);
@@ -106,17 +122,16 @@ export function buildTrack() {
     const s = (i + f) * ds;
     if (T.kerb[i] && a > hw - .2 && a < hw + 1) { surf = 1; mu = .95; y += .018 + .013 * Math.sin(s * 5.2); }
     else if (a > hw + .15) {
-      surf = 2; const sand = T.zone[i] === Z.FLATS;
-      if (T.bridge[i] > .3 || T.tunnel[i] || T.zone[i] === Z.STAIRS) { mu = .9; roll = .02; surf = 3; }
-      else { mu = sand ? .62 : .55; roll = sand ? .11 : .075; y += .02 * Math.sin(s * 1.7 + d) + .015 * Math.sin(s * .9 - d * 2.3); }
-    } else y += .0025 * Math.sin(s * 2.1 + d * 3) + .004 * Math.sin(s * .53 + d); // worn asphalt
+      surf = 2; const Q = zs[T.zone[i]];
+      if (T.bridge[i] > .3 || T.tunnel[i] || Q.hard) { mu = .9; roll = .02; surf = 3; }
+      else { mu = Q.mu ?? .55; roll = Q.roll ?? .075; y += .02 * Math.sin(s * 1.7 + d) + .015 * Math.sin(s * .9 - d * 2.3); }
+    } else { mu = zs[T.zone[i]].grip ?? 1; y += .0025 * Math.sin(s * 2.1 + d * 3) + .004 * Math.sin(s * .53 + d); } // worn asphalt
     // normal of the plane y = g*along + bank*d
     const nx = -(g * tx - bank * tz), nz = -(g * tz + bank * tx), l = 1 / Math.hypot(nx, 1, nz);
     r.i = i; r.f = f; r.s = s; r.d = d; r.y = y; r.nx = nx * l; r.ny = l; r.nz = nz * l; r.mu = mu; r.roll = roll; r.surf = surf; r.tx = tx; r.tz = tz;
     return r;
   };
   T.nearest = (x, z) => { let b = 0, bd = 1e18; for (let i = 0; i < N; i += 3) { const d = (T.x[i] - x) ** 2 + (T.z[i] - z) ** 2; if (d < bd) bd = d, b = i; } return b; };
-  racingLine(T);
   return T;
 }
 

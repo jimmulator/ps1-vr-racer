@@ -25,6 +25,10 @@ button:hover,#send:hover{background:#c8443a}button:focus-visible{outline:3px sol
 <canvas id="c"></canvas>
 <div id="load"><b>DEAD AIR</b><span id="say">TUNING IN</span></div>
 <div id="ui" hidden><button id="vr" hidden>Enter VR</button><a id="send" target="_blank" rel="noopener" hidden>Send to my Quest</a><button id="menu" hidden>Menu</button><button id="full">Full screen</button><p id="note" role="status" hidden></p></div>
-<script type="module" src="js/main.js"></script>
+<script type="module">
+// Browsers hold on to old files for a while. If there is a newer version, fetch all of it before starting, never half.
+try { const r = await fetch('version.json', { cache: 'no-store' }), { v, files } = await r.json(); if (localStorage.deadairVersion !== v) { await Promise.all(files.map(f => fetch(f, { cache: 'reload' }))); localStorage.deadairVersion = v; } } catch {}
+import('./js/main.js').catch(e => { document.getElementById('say').textContent = 'COULD NOT START: ' + e.message; });
+</script>
 </body>
 </html>

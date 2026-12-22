@@ -195,9 +195,14 @@ export class World {
     for (const c of this.chunks.values()) for (const kind of ['op', 'cut']) { const m = c[kind]; for (let i = 0; i < m.n; i++) { const x = m.f[i * 8], y = m.f[i * 8 + 1], z = m.f[i * 8 + 2], L = G.get(key(Math.floor(x / cell), Math.floor(z / cell))); if (!L) continue; const b = i * STRIDE_, bill = m.u8[b + 31], n = bill ? null : [m.i8[b + 20] / 127, m.i8[b + 21] / 127, m.i8[b + 22] / 127]; let s = m.u8[b + 27] / 255; for (const l of L) { const dx = l[0] - x, dy = l[1] - y, dz = l[2] - z, d = Math.hypot(dx, dy, dz); if (d > l[3]) continue; const f = 1 - d / l[3], nd = n ? Math.max(.12, (n[0] * dx + n[1] * dy + n[2] * dz) / (d + .01)) : .8; s += l[4] * f * f * nd * 1.5; } m.u8[b + 27] = Math.min(255, s * 255); } }
   }
 
-  upload(r) {
-    const up = c => { const o = {}; for (const k of ['op', 'cut', 'add']) if (c[k]) { const g = r.upload(c[k]); if (g) o[k] = g; } return o; }; this.sets = []; this.crowds = [[], [], []];
-    for (const [k, c] of this.chunks) { const u = up(c); if (/^(sleeper|clock|mast|hand|hold|hang|isle|light|ship|clouds|kites)/.test(k)) for (const q of Object.values(u)) q.far = k !== 'kites' && !k.startsWith('ship') && !k.startsWith('hold'); const g = /^g(\d)/.exec(k); (g ? this.crowds[g[1]] : this.sets).push(u); } this.chunks = null; this.g = {}; for (const k in this.dynSrc) this.g[k] = up(this.dynSrc[k]); this.dynSrc = null;
+  // What the drawing side needs to know about a world built elsewhere.
+  facts() { return { eyes: this.eyes, light: this.light, keep: this.keep }; }
+  upload(r) { for (const _ of this.uploading(r)); }
+  *uploading(r) {
+    r.bag = this.bag = []; const up = c => { const o = {}; for (const k of ['op', 'cut', 'add']) if (c[k]) { const g = r.upload(c[k]); if (g) o[k] = g; } return o; }; this.sets = []; this.crowds = [[], [], []];
+    let n = 0; for (const [k, c] of this.chunks) { if (++n % 6 === 0) { yield; r.bag = this.bag; } const u = up(c); if (/^(far_|sleeper|clock|mast|hand|hold|hang|isle|light|ship|clouds|kites)/.test(k)) for (const q of Object.values(u)) q.far = k !== 'kites' && !k.startsWith('ship') && !k.startsWith('hold'); const g = /^g(\d)/.exec(k); (g ? this.crowds[g[1]] : this.sets).push(u); } this.chunks = null; this.g = {}; for (const k in this.dynSrc) this.g[k] = up(this.dynSrc[k]); this.dynSrc = null; r.bag = null; this.stage();
+  }
+  stage() {
     const M = () => m4.create(); this.wh = [[-560, 74, 250, 190, 150, .021, 0, 2.2], [-440, 104, 200, 260, 170, -.016, 2.1, 3.1], [500, 118, 330, 330, 190, .013, 4, 2.6], [120, 84, -190, 210, 60, .018, 1, 1.5]].map(a => ({ a, m: M() })); this.m = { beam: M(), sky: M(), eyes: [M(), M()], lids: [M(), M(), M(), M()] };
   }
   chunksFor(lap) { const n = clamp(lap, 0, 3); return n === this._n ? this._c : (this._n = n, this._c = [...this.sets, ...this.crowds.slice(0, n).flat()]); }
