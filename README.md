@@ -46,6 +46,7 @@ No build step, no libraries, no downloaded assets. Serve the folder over HTTPS (
 - `js/world.js` The Drained Sea's scenery, lamps and sky. `js/realm.js` what the other places share; `js/hotel.js` Hotel Insomnia; `js/snow.js` Snow on Channel 3; `js/garden.js` The Garden Looks Back; `js/carnival.js` Midnight Carnival; `js/said.js` Everything You Ever Said; `js/thought.js` One Thought; `js/singularity.js` The Singularity; `js/nobody.js` Nobody Is Behind You; `js/ascent.js` The Long Way Up. Worlds are built off the main thread (`js/build.js`, `js/loader.js`). `js/tex.js` every texture, painted in code at 64x64 in 16 colours.
 - `js/render.js` the PS1 look: vertex snapping, affine texturing, 5-bit colour with the console's dither matrix, vertex fog, and the CRT pass.
 - `js/models.js`, `js/ui.js`, `js/input.js`, `js/audio.js`, `js/main.js` cars and cockpit, screens, controls, synthesised sound, and the game loop.
+- `js/channel.js` lets the Dead Air menu (https://jimmulator.github.io/) open the game inside its own page, so a headset stays in VR on the way in and out.
 - `js/songs.js`, `music/` one song per circuit. Each is written as notes in `music/compose.js`, synthesised, and baked to .mp3 with `node music/bake.mjs`. No recordings or samples from elsewhere.
 
 In a headset, one game pixel covers the same angle as a pixel of a 320x240 picture filling 60 degrees of view. The wobble is computed once from between the eyes so both eyes agree, and the dashboard television and mirror are drawn at full sharpness so they stay readable.

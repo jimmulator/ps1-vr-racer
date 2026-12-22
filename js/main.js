@@ -12,7 +12,8 @@ import { Input, TURN } from './input.js';
 import { Sound } from './audio.js';
 import { QUEST, SEND, check, why } from './gate.js';
 
-const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+// Opened as a channel of the Dead Air menu (js/channel.js), the page, its canvas and any running VR session belong to the menu, and are lent to us.
+const HOST = window.DEADAIR_HOST || null, $ = id => id === 'c' && HOST ? HOST.canvas : (HOST?.root || document).querySelector('#' + id), q = new URLSearchParams(HOST ? '' : location.search); let parked = false;
 const NAMES = ['YOU', 'M. HOLLOW', 'I. VESPER', 'ANSEL GREY', 'DR. TIDE', 'NO SIGNAL'], PAINT = [[1.15, .98, .55], [1.1, .28, .22], [.30, .62, .85], [.95, .92, .85], [.30, .72, .50], [.30, .27, .36]];
 const START = 10, GRID = 5; // finish line and row spacing, in track samples
 const save = { get: () => { try { return JSON.parse(localStorage.deadair || '{}'); } catch { return {}; } }, put: o => { try { localStorage.deadair = JSON.stringify(o); } catch {} } };
@@ -66,7 +67,7 @@ class Game {
   lapTime() { return this.state === 'race' || this.state === 'done' ? (this.me.done ?? this.time) - this.me.t0 : 0; }
 
   // --- menus -------------------------------------------------------------------
-  menuMain() { this.menu = { id: 'main', sel: 0, items: () => [...(this.vrDoor && !this.xr ? [{ label: 'ENTER VR', go: () => this.vrDoor() }] : []), { label: this.vrDoor && !this.xr ? 'RACE ON THIS SCREEN' : 'RACE', go: () => this.menuTrack('race') }, { label: 'TIME TRIAL', go: () => this.menuTrack('trial') }, { label: 'CONTROLS', go: () => this.menuCtl() }, { label: 'SETTINGS', go: () => this.menuSet() }] }; }
+  menuMain() { this.menu = { id: 'main', sel: 0, items: () => [...(this.vrDoor && !this.xr ? [{ label: 'ENTER VR', go: () => this.vrDoor() }] : []), { label: this.vrDoor && !this.xr ? 'RACE ON THIS SCREEN' : 'RACE', go: () => this.menuTrack('race') }, { label: 'TIME TRIAL', go: () => this.menuTrack('trial') }, { label: 'CONTROLS', go: () => this.menuCtl() }, { label: 'SETTINGS', go: () => this.menuSet() }, { label: 'CHANGE CHANNEL', go: () => home() }] }; }
   // The first start on each kind of controller goes by way of this page.
   ready(mode) { const k = this.ctlKind(); if (this.seen?.[k]) this.begin(mode); else this.menuCtl(mode); }
   ctlKind() { return this.xr ? 'xr' : this.input.device; }
@@ -74,7 +75,7 @@ class Game {
   menuSet() { const o = this.opt, yn = (label, k) => ({ label, val: () => o[k] ? 'ON' : 'OFF', ch: () => o[k] = o[k] ? 0 : 1 }), pick = (label, k, v) => ({ label, val: () => v[o[k]], ch: d => o[k] = mod(o[k] + d, v.length) }); this.menu = { id: 'set', sel: 0, title: () => 'SETTINGS', items: () => [pick('RIVALS', 'level', ['NOVICE', 'CLUB', 'PRO']), { label: 'LAPS', val: () => o.nlap || 'TRACK', ch: d => o.nlap = mod(o.nlap + d, 11) }, pick('GEARS', 'auto', ['MANUAL', 'AUTO']), yn('TRACTION', 'tc'), yn('ABS', 'abs'), yn('SLIDE HELP', 'help'), pick('PICTURE', 'pix', ['320X240', '480X360', '640X480']), yn('TV GLOW', 'crt'), yn('WOBBLE', 'wob'), yn('CALM VIEW', 'horizon'), pick('SPEED', 'units', ['KM/H', 'MPH']), { label: 'MUSIC', val: () => o.music, ch: d => o.music = clamp(o.music + d, 0, 10) }, { label: 'BACK', go: () => this.menuMain() }] }; }
   menuDone() { const order = this.order(); this.menu = { id: 'done', sel: 0, title: () => this.place === 1 ? 'YOU WIN' : ORD[this.place - 1] + ' PLACE', sub: () => 'BEST LAP ' + fmt(this.me.best), table: () => order.map((r, i) => ({ pos: ORD[i], name: r.name, time: r.done ? fmt(r.done) : '- - -', me: r === this.me })), items: () => [{ label: 'RACE AGAIN', go: () => this.begin('race') }, ...(TRACKS.length > 1 ? [{ label: 'NEXT: ' + TRACKS[(this.n + 1) % TRACKS.length].name, go: () => this.tune((this.n + 1) % TRACKS.length, () => this.begin('race')) }] : []), { label: 'MAIN MENU', go: () => this.toMenu() }] }; this.state = 'menu'; }
   hint() { return this.input.device === 'ray' ? 'POINT AND CLICK TO CHOOSE' : this.input.device === 'touch' ? 'TAP TO CHOOSE' : this.input.device === 'pad' ? 'D-PAD: CHOOSE   A: SELECT' : 'ARROWS: CHOOSE   ENTER: SELECT'; }
-  menuInput(o) { const m = this.menu, it = m.items(); if (o.menuY) { m.sel = mod(m.sel + o.menuY, it.length); this.snd.beep(520, .05, .12); } const c = it[m.sel]; if (!c) return; if (c.ch && (o.menuX || o.ok)) { c.ch(o.menuX || 1); this.apply(); this.snd.beep(700, .06, .12); } else if (c.go && o.ok) { this.snd.beep(880, .12, .18); c.go(); } else if (o.pause && m.id !== 'main') this.toMenu(); }
+  menuInput(o) { if (this.clock < this.deaf) return; const m = this.menu, it = m.items(); if (o.menuY) { m.sel = mod(m.sel + o.menuY, it.length); this.snd.beep(520, .05, .12); } const c = it[m.sel]; if (!c) return; if (c.ch && (o.menuX || o.ok)) { c.ch(o.menuX || 1); this.apply(); this.snd.beep(700, .06, .12); } else if (c.go && o.ok) { this.snd.beep(880, .12, .18); c.go(); } else if (o.pause && m.id !== 'main') this.toMenu(); }
   toMenu() { this.job = null; this.state = 'menu'; this.paused = false; this.mode = 'race'; this.menuMain(); this.lineUp(); this.sky = 0; }
   begin(mode) { this.mode = mode; this.laps = this.opt.nlap || this.def.laps; this.lineUp(); this.state = mode === 'race' ? 'count' : 'race'; this.countT = 4.2; this.count = 4; if (this.def.scary) this.snd.brace?.(); this.time = 0; this.msg = null; this.paused = false; this.sky = mode === 'trial' ? .0 : 0; this.zone = -1; this.place = 6; this.ghostPlay = null; }
   say(t, c, s = 2.4) { this.msg = [t, c]; this.msgT = s; }
@@ -146,13 +147,13 @@ function mirror(sc) { // a third, tiny camera looking back over your shoulder
 }
 
 function xrFrame(t, f) {
-  if (!xrS) return; xrS.requestAnimationFrame(xrFrame); try { xrDraw(t, f); } catch (e) { console.error(e); fault = e; xrS.end().catch(() => {}); }
+  if (!xrS) return; xrS.requestAnimationFrame(xrFrame); try { xrDraw(t, f); } catch (e) { console.error(e); fault = e; xrS?.end().catch(() => {}); }
 }
 function xrDraw(t, f) {
   const pose = f.getViewerPose(ref); if (!pose) return; if (last) pace((t - last) / 1000); const dt = step(t); frame++; G.xr = true; const { M, R } = G;
   if (!base || G.wantCentre) { const p = pose.transform.position, o = pose.transform.orientation, z = quat.rot([o.x, o.y, o.z, o.w], [0, 0, -1]), yaw = Math.atan2(-z[0], -z[2]), q = quat.axis(0, 1, 0, -yaw), h = quat.rot(q, [p.x, p.y, p.z]); base = m4.fromQP(m4.create(), q, MD.SEAT.map((v, i) => v - h[i])); G.wantCentre = false; } // XR space -> cabin space
   const src = [], hands = [null, null]; for (const s of xrS.inputSources) { let pos = null; if (s.gripSpace) { const g = f.getPose(s.gripSpace, ref); if (g) { const m = m4.mul(m4.create(), base, g.transform.matrix); pos = [m[12], m[13], m[14]]; const o = g.transform.orientation, yq = matQuat(base); if (s.handedness !== 'none') hands[s.handedness === 'left' ? 0 : 1] = { p: pos, q: quat.mul(yq, [o.x, o.y, o.z, o.w]) }; } } src.push({ hand: s.handedness, gp: s.gamepad, pos }); }
-  G.noPads = !src.some(s => s.gp?.buttons?.length); G.tick(dt, src); G.cabin(dt, hands); buzz(dt); screens();
+  G.noPads = !src.some(s => s.gp?.buttons?.length); G.tick(dt, src); if (!xrS) return; G.cabin(dt, hands); buzz(dt); screens();
   const rig = m4.mul(m4.create(), M.pit, base), lay = xrS.renderState.baseLayer, vs = pose.views.map(v => { const w = m4.mul(m4.create(), rig, v.transform.matrix); return { v, world: w, pos: [w[12], w[13], w[14]], proj: v.projectionMatrix }; });
   const cw = new Float32Array(vs[0].world); if (vs[1]) for (const i of [12, 13, 14]) cw[i] = (vs[0].world[i] + vs[1].world[i]) / 2; const cen = m4.invRigid(m4.create(), cw), sc = G.scene([cw[12], cw[13], cw[14]], true, dt); mirror(sc);
   const tg = vs.map((v, i) => R.draw(i, v, cen, sc, 277 * dens())); gl.bindFramebuffer(gl.FRAMEBUFFER, lay.framebuffer);
@@ -182,31 +183,45 @@ function glassLow(v) { glass(v); }
 const tell = t => { const n = $('note'); n.textContent = t || ''; n.hidden = !t; };
 let opening = false;
 // Started from the icon in the Quest library: the headset hands this page a VR session, so take it without waiting for a press.
-const APP = q.has('app'); let granted = false; navigator.xr?.addEventListener?.('sessiongranted', () => { granted = true; if (window.READY && !xrS) enter(); });
+const APP = q.has('app'); let granted = false; navigator.xr?.addEventListener?.('sessiongranted', () => { granted = true; if (window.READY && !xrS && !HOST) enter(); });
 async function launch() { for (let n = 0; n < 4 && !xrS; n++) { await enter(); if (!xrS) await new Promise(r => setTimeout(r, 700)); } if (!xrS) tell('Press Enter VR to start.'); }
 async function enter() {
-  if (xrS) return xrS.end(); if (opening) return; opening = true; let s = null;
+  if (xrS) return xrS.end(); if (opening || parked) return; opening = true; let s = null;
   try {
     if (!navigator.xr) throw Error(await check());
     // Ask first and do everything else after: the browser only honours the request while the press is fresh.
     const asked = navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }); tell('Starting VR. If the headset asks for permission, choose Allow.'); G.snd.start().catch(console.error); G.snd.play?.(G.n);
-    s = await asked; s.addEventListener('end', () => leave(s)); await gl.makeXRCompatible(); if (gl.isContextLost()) throw Error('the graphics were reset');
+    s = await asked; await attach(s); if (HOST) HOST.session = s; tell('');
+  } catch (e) { console.error(e); if (s) await s.end().catch(() => {}); tell(navigator.xr ? why(e, !!s) : e.message); } finally { opening = false; }
+}
+// Draw into this session from now on, whoever started it.
+async function attach(s) {
+    s.addEventListener('end', () => leave(s)); await gl.makeXRCompatible(); if (gl.isContextLost()) throw Error('the graphics were reset');
     let L; try { L = new XRWebGLLayer(s, gl, { antialias: false, depth: false, stencil: false, alpha: false, framebufferScaleFactor: .9 }); } catch (e) { console.warn(e); L = new XRWebGLLayer(s, gl); }
     try { if ('fixedFoveation' in L) L.fixedFoveation = .35; } catch {}
     s.updateRenderState({ baseLayer: L, depthNear: .05, depthFar: 2500 }); ref = await s.requestReferenceSpace('local'); ref.addEventListener?.('reset', () => G.wantCentre = true); base = null; last = 0; rate = low = slow = 0;
     const fr = s.supportedFrameRates; if (fr && s.updateTargetFrameRate) { rate = [...fr].filter(v => v <= 90).sort((a, b) => b - a)[0] || 0; low = [...fr].filter(v => v >= 71 && v < rate).sort((a, b) => a - b)[0] || 0; if (rate) s.updateTargetFrameRate(rate).catch(() => {}); }
-    s.addEventListener('visibilitychange', () => { last = 0; if (s.visibilityState !== 'visible') G.snd.cx?.suspend(); else G.snd.cx?.resume(); });
-    xrS = s; fault = null; G.xr = true; G.toMenu(); tell(''); document.body.classList.add('in'); s.requestAnimationFrame(xrFrame);
-  } catch (e) { console.error(e); if (s) await s.end().catch(() => {}); tell(navigator.xr ? why(e, !!s) : e.message); } finally { opening = false; }
+    s.addEventListener('visibilitychange', () => { if (xrS !== s) return; last = 0; if (s.visibilityState !== 'visible') G.snd.cx?.suspend(); else G.snd.cx?.resume(); });
+    xrS = s; fault = null; G.xr = true; G.toMenu(); document.body.classList.add('in'); s.requestAnimationFrame(xrFrame);
+}
+// Back to the television with all the channels on it. Lent a page, we keep the world loaded and wait to be picked again; on our own page, it is a link.
+function home() {
+  if (!HOST) { location.href = new URL('../../', import.meta.url).href; return; }
+  parked = true; cancelAnimationFrame(loop); xrS = null; G.xr = G.noPads = false; G.toMenu(); G.snd.cx?.suspend(); HOST.home();
+}
+// Our turn: the menu has stopped drawing.
+export async function resume() {
+  await HOST.take(); parked = false; last = 0; G.input.key = {}; G.input.edge = {}; G.toMenu(); G.deaf = (G.clock || 0) + .4; // the press that picked the channel is not meant for our menu
+  G.snd.start().catch(console.error); G.snd.play?.(G.n); if (HOST.session) await attach(HOST.session); else restart();
 }
 function leave(s) { if (xrS !== s) return; xrS = null; last = 0; G.xr = G.noPads = false; G.toMenu(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); document.body.classList.remove('in'); if (fault) tell('VR stopped because of a fault in the game. ' + why(fault, true)); if (!q.has('hold')) restart(); }
 
-(async () => {
-  try { await G.load(t => $('say').textContent = t); } catch (e) { $('say').textContent = 'COULD NOT START: ' + e.message; console.error(e); return; }
-  gl = G.R.gl; window.GAME = G; $('load').remove(); $('ui').hidden = false; gl.canvas.addEventListener('webglcontextlost', () => tell('The headset reset the graphics. Reload this page to carry on.'));
+export const ready = (async () => {
+  try { await G.load(t => HOST ? HOST.say(t) : $('say').textContent = t); } catch (e) { if (HOST) throw e; $('say').textContent = 'COULD NOT START: ' + e.message; console.error(e); return; }
+  gl = G.R.gl; window.GAME = G; $('load')?.remove(); $('ui').hidden = false; gl.canvas.addEventListener('webglcontextlost', () => tell('The headset reset the graphics. Reload this page to carry on.'));
   // On a Quest the door to VR is always there, even if the browser is unsure: trying it is how we find out why.
   if (QUEST) $('full').textContent = 'Flat full screen'; $('vr').onclick = enter; $('menu').onclick = () => G.toMenu(); const door = async first => { const bad = await check(), show = !bad || QUEST; if (xrS) return; $('vr').hidden = !show; $('send').hidden = show; $('send').href = SEND; if (show !== !!G.vrDoor) { G.vrDoor = show ? enter : null; if (G.menu.id === 'main') G.menuMain(); } if (bad && (first || QUEST)) tell(bad); else if (!opening) tell(''); };
-  if (QUEST) G.input.device = 'ray'; door(true); navigator.xr?.addEventListener?.('devicechange', () => door(false));
-  const go = () => { G.snd.start(); G.snd.play?.(G.n); }; addEventListener('pointerdown', go); addEventListener('keydown', go); let ty = 0; $('c').addEventListener('pointerup', e => { if (G.state !== 'menu' || xrS) return; const r = $('c').getBoundingClientRect(), a = r.width / r.height, A = 4 / 3, H = a > A ? r.height : r.width / A, y = ((e.clientY - r.top - r.height / 2) / H * 1.03 + .5) * 240, m = G.menu, n = m.items().length, st = m.lines ? 196 : m.table ? 158 : m.id === 'track' ? 92 : 122, top = Math.max(0, Math.min(m.sel - 4, n - 9)), i = Math.floor((y - st + 3) / 13) + top; if (i >= 0 && i < n) { m.sel = i; G.menuInput({ ok: 1 }); } });
-  $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); document.addEventListener('visibilitychange', () => { last = 0; if (document.hidden) G.snd.cx?.suspend(); else G.snd.cx?.resume(); }); window.STEP = { flat: dt => { frame++; G.tick(dt, null); G.cabin(dt, null); screens(); drawHUD(G.hud, G); hudT = G.R.canvasTex(G.hud.cv, hudT); }, render, enter }; if (!q.has('hold')) restart(); window.READY = true; if (APP || granted) launch();
+  if (QUEST) G.input.device = 'ray'; door(!HOST); navigator.xr?.addEventListener?.('devicechange', () => door(false));
+  const go = () => { if (parked) return; G.snd.start(); G.snd.play?.(G.n); }; addEventListener('pointerdown', go); addEventListener('keydown', go); let ty = 0; $('c').addEventListener('pointerup', e => { if (G.state !== 'menu' || xrS || parked) return; const r = $('c').getBoundingClientRect(), a = r.width / r.height, A = 4 / 3, H = a > A ? r.height : r.width / A, y = ((e.clientY - r.top - r.height / 2) / H * 1.03 + .5) * 240, m = G.menu, n = m.items().length, st = m.lines ? 196 : m.table ? 158 : m.id === 'track' ? 92 : 122, top = Math.max(0, Math.min(m.sel - 4, n - 9)), i = Math.floor((y - st + 3) / 13) + top; if (i >= 0 && i < n) { m.sel = i; G.menuInput({ ok: 1 }); } });
+  $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); document.addEventListener('visibilitychange', () => { if (parked) return; last = 0; if (document.hidden) G.snd.cx?.suspend(); else G.snd.cx?.resume(); }); window.STEP = { flat: dt => { frame++; G.tick(dt, null); G.cabin(dt, null); screens(); drawHUD(G.hud, G); hudT = G.R.canvasTex(G.hud.cv, hudT); }, render, enter }; if (HOST) await resume(); else if (!q.has('hold')) restart(); window.READY = true; if (!HOST && (APP || granted)) launch();
 })();
