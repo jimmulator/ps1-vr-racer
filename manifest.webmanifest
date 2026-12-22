@@ -1,0 +1,26 @@
+{
+ "name": "Dead Air Grand Prix",
+ "short_name": "Dead Air",
+ "description": "A PlayStation 1 style racing game for Quest VR headsets.",
+ "id": "/ps1-vr-racer/",
+ "start_url": "/ps1-vr-racer/?app",
+ "scope": "/ps1-vr-racer/",
+ "display": "standalone",
+ "orientation": "landscape",
+ "background_color": "#0c0812",
+ "theme_color": "#0c0812",
+ "icons": [
+  {
+   "src": "app/icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "app/icon-round.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

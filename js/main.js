@@ -181,6 +181,9 @@ function glassLow(v) { glass(v); }
 
 const tell = t => { const n = $('note'); n.textContent = t || ''; n.hidden = !t; };
 let opening = false;
+// Started from the icon in the Quest library: the headset hands this page a VR session, so take it without waiting for a press.
+const APP = q.has('app'); let granted = false; navigator.xr?.addEventListener?.('sessiongranted', () => { granted = true; if (window.READY && !xrS) enter(); });
+async function launch() { for (let n = 0; n < 4 && !xrS; n++) { await enter(); if (!xrS) await new Promise(r => setTimeout(r, 700)); } if (!xrS) tell('Press Enter VR to start.'); }
 async function enter() {
   if (xrS) return xrS.end(); if (opening) return; opening = true; let s = null;
   try {
@@ -205,5 +208,5 @@ function leave(s) { if (xrS !== s) return; xrS = null; last = 0; G.xr = G.noPads
   if (QUEST) $('full').textContent = 'Flat full screen'; $('vr').onclick = enter; $('menu').onclick = () => G.toMenu(); const door = async first => { const bad = await check(), show = !bad || QUEST; if (xrS) return; $('vr').hidden = !show; $('send').hidden = show; $('send').href = SEND; if (show !== !!G.vrDoor) { G.vrDoor = show ? enter : null; if (G.menu.id === 'main') G.menuMain(); } if (bad && (first || QUEST)) tell(bad); else if (!opening) tell(''); };
   if (QUEST) G.input.device = 'ray'; door(true); navigator.xr?.addEventListener?.('devicechange', () => door(false));
   const go = () => { G.snd.start(); G.snd.play?.(G.n); }; addEventListener('pointerdown', go); addEventListener('keydown', go); let ty = 0; $('c').addEventListener('pointerup', e => { if (G.state !== 'menu' || xrS) return; const r = $('c').getBoundingClientRect(), a = r.width / r.height, A = 4 / 3, H = a > A ? r.height : r.width / A, y = ((e.clientY - r.top - r.height / 2) / H * 1.03 + .5) * 240, m = G.menu, n = m.items().length, st = m.lines ? 196 : m.table ? 158 : m.id === 'track' ? 92 : 122, top = Math.max(0, Math.min(m.sel - 4, n - 9)), i = Math.floor((y - st + 3) / 13) + top; if (i >= 0 && i < n) { m.sel = i; G.menuInput({ ok: 1 }); } });
-  $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); document.addEventListener('visibilitychange', () => { last = 0; if (document.hidden) G.snd.cx?.suspend(); else G.snd.cx?.resume(); }); window.STEP = { flat: dt => { frame++; G.tick(dt, null); G.cabin(dt, null); screens(); drawHUD(G.hud, G); hudT = G.R.canvasTex(G.hud.cv, hudT); }, render, enter }; if (!q.has('hold')) restart(); window.READY = true;
+  $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); document.addEventListener('visibilitychange', () => { last = 0; if (document.hidden) G.snd.cx?.suspend(); else G.snd.cx?.resume(); }); window.STEP = { flat: dt => { frame++; G.tick(dt, null); G.cabin(dt, null); screens(); drawHUD(G.hud, G); hudT = G.R.canvasTex(G.hud.cv, hudT); }, render, enter }; if (!q.has('hold')) restart(); window.READY = true; if (APP || granted) launch();
 })();
