@@ -297,10 +297,10 @@ const thought = () => record({ bpm: 166, bars: PARTS[7], seed: 71, room: .36, fe
 // Past a point no one could play it, so it is stacked the way a barber's pole is: as each layer gets
 // too fast to follow it fades, and a slower one is already coming up underneath, so it speeds up and
 // climbs for ever. At the horizon time stretches until nothing moves. What comes after is the same
-// tune turned upside down. RISE is where each place on the road begins, in seconds.
-const RISE = [0, 25, 50, 80, 95, 140];
+// tune turned upside down, and then, on the next morning, the right way up again. RISE is where each place on the road begins, in seconds.
+const RISE = [0, 22, 39, 76, 91, 118, 152];
 const singularity = () => {
-  const [, A, B, C, D, END] = RISE, R = rng(94), r0 = 1.4, twice = 10, LN = Math.LN2, pick = a => a[Math.floor(R() * a.length)], plan = Array.from({ length: END }, () => []);
+  const [, A, B, C, D, M, END] = RISE, R = rng(94), r0 = 1.4, twice = 10, LN = Math.LN2, pick = a => a[Math.floor(R() * a.length)], plan = Array.from({ length: END }, () => []);
   const at = (T, fn) => { const k = Math.floor(T); if (T >= 0 && k < END) plan[k].push([T - k, fn]); };
   // Beats gone by at time T, and the time of a given beat.
   const rate = T => T < A ? r0 : T < B ? r0 * 2 ** ((T - A) / (B - A)) : 2 * r0 * 2 ** ((T - B) / twice);
@@ -327,11 +327,16 @@ const singularity = () => {
   for (let T = C, gap = .07, i = 0; T < C + (D - C) * .62; T += gap, gap *= 1.24, i++) { const u = (T - C) / (D - C); at(T, (d, t) => { d.hit('kick', t, .8 * (1 - u), { rate: 1 / (1 + u * 1.6), rv: .4 + u }); for (const [v, n] of [77, 72, 69, 65].entries()) d.hit('glass', t, .13 * (1 - u), { n: n - u * 20, pan: v / 1.5 - 1, rv: .8 }); d.hit('saw', t, .1 * (1 - u), { n: 53 - u * 14, d: Math.max(.06, gap * .8), re: gap * .4, lp: 2600 * (1 - u) + 250, rv: .6 }); }); }
   at(C, (d, t) => { d.hit('noise', t, .16, { d: 5, at: .004, re: 4.9, loop: 1, lp: 8000, cut2: 200, rv: .6 }); d.hit('strings', t, .2, { n: 53, to: 29, d: (D - C) * .6, at: .01, re: (D - C) * .5, loop: 1, lp: 1800, cut2: 200, rv: .5 }); });
   // After. The old tune, mirrored: every step up is now a step down. Nothing is in a hurry.
-  const slow = (END - D - 2) / 32; at(D - 2.5, (d, t) => d.pad('ooh', t, 7, [57, 64, 71], .09, { at: 4, re: 2.5, rv: 1 }));
-  for (const m of [0, 1]) { for (const [q, n, l] of TUNE) { const T = D + (m * 16 + q) * slow, k = 138 - n; at(T, (d, t) => { d.hit('glass', t, .32, { n: k + 12, dl: .3, rv: .8, pan: .2 }); d.hit('ooh', t, .13, { n: k, d: l * slow * 1.25, at: .25, re: .5, loop: 1, rv: .8, off: R() * 2 }); if (m) { d.hit('keys', t, .22, { n: k, d: 2.3, re: .4, rv: .5, pan: -.2 }); d.hit('aah', t, .09, { n: k + 12, d: l * slow * 1.2, at: .3, re: .6, loop: 1, rv: .9, pan: -.4 }); } }); }
-    for (let c = 0; c < 4; c++) { const T = D + (m * 16 + c * 4) * slow, [root, ch] = NEW[c]; at(T, (d, t) => { d.pad('strings', t, slow * 5, ch, .07, { lp: 700, cut2: m ? 2600 : 1500 }); d.pad('aah', t, slow * 5, ch.map(n => n + 12), .035 + m * .02, { rv: 1 }); d.hit('bass', t, .45, { n: root, d: slow * 3.6, re: 1, rv: .2 }); d.hit('kick', t, .5, { lp: 200, rv: .5 }); });
-      for (let h = 0; h < 16; h++) if (m || h % 2 === 0) at(T + h * slow / 4, (d, t) => { d.hit('harp', t, h % 4 ? .13 : .18, { n: ch[(h * 3) % 4] + 12 + (h % 5 === 0 ? 12 : 0), pan: Math.sin(h * 1.3) * .8, dl: .25, rv: .5 }); if (m && h % 8 === 4) d.hit('rim', t, .12, { rv: .8 }); if (m && h === 10) d.hit('kick', t, .35, { lp: 200, rv: .5 }); }); } }
-  for (let T = D + 8; T < END - 2; T += .9 + R() * 1.6) { const n = pick([76, 81, 83, 85, 88]), pan = R() * 1.8 - .9; at(T, (d, t) => { for (let i = 0; i < 4; i++) d.hit('box', t + i * .06, .04, { n: n + 12, pan, rv: .8 }); }); }
+  const slow = (M - D) / 16; at(D - 2.5, (d, t) => d.pad('ooh', t, 7, [57, 64, 71], .09, { at: 4, re: 2.5, rv: 1 }));
+  for (const [q, n, l] of TUNE) { const more = q >= 8, k = 138 - n; at(D + q * slow, (d, t) => { d.hit('glass', t, .34, { n: k + 12, dl: .3, rv: .8, pan: .2 }); d.hit('ooh', t, .14, { n: k, d: l * slow * 1.25, at: .25, re: .5, loop: 1, rv: .8, off: R() * 2 }); if (more) { d.hit('keys', t, .24, { n: k, d: 2.3, re: .4, rv: .5, pan: -.2 }); d.hit('aah', t, .1, { n: k + 12, d: l * slow * 1.2, at: .3, re: .6, loop: 1, rv: .9, pan: -.4 }); } }); }
+  for (let c = 0; c < 4; c++) { const T = D + c * 4 * slow, [root, ch] = NEW[c], more = c >= 2; at(T, (d, t) => { d.pad('strings', t, slow * 4.6, ch, .07, { lp: 700, cut2: more ? 2600 : 1500 }); d.pad('aah', t, slow * 4.6, ch.map(n => n + 12), more ? .06 : .04, { rv: 1 }); d.hit('bass', t, .42, { n: root, d: slow * 3.6, re: 1, rv: .2 }); d.hit('kick', t, .5, { lp: 200, rv: .5 }); });
+    for (let h = 0; h < 16; h++) if (more || h % 2 === 0) at(T + h * slow / 4, (d, t) => { d.hit('harp', t, h % 4 ? .14 : .2, { n: ch[(h * 3) % 4] + 12 + (h % 5 === 0 ? 12 : 0), pan: Math.sin(h * 1.3) * .8, dl: .25, rv: .5 }); if (more && h === 10) d.hit('kick', t, .35, { lp: 200, rv: .5 }); }); }
+  // The next morning: the first tune again, at its first speed, with birds where the crickets were
+  // and a little of the other world still ringing in it. It runs straight on into the evening.
+  const day = Math.round((END - M) * r0 / 16), beat = (END - M) / (day * 16); for (let m = 0; m < day; m++) { const last = m === day - 1;
+    for (const [q, n, l] of TUNE) at(M + (m * 16 + q) * beat, (d, t) => { d.hit('keys', t, .34, { n, d: 2.2, re: .3, dl: .2, rv: .4 }); if (!last) d.hit('glass', t, .16, { n: n + 12, dl: .25, rv: .7, pan: .3 }); if (m === 1) d.hit('ooh', t, .1, { n: n + 12, d: l * beat * 1.2, at: .1, re: .25, loop: 1, rv: .8, pan: -.3 }); });
+    for (let c = 0; c < 4; c++) { const [root, ch] = NOW[c]; at(M + (m * 16 + c * 4) * beat, (d, t) => { d.pad('strings', t, beat * 4.6, ch, last ? .045 : .065, { lp: 800, cut2: 2000 }); if (!last) d.pad('aah', t, beat * 4.6, ch.map(n => n + 12), .035, { rv: 1 }); }); for (let g = 0; g < 4; g++) at(M + (m * 16 + c * 4 + g) * beat, (d, t) => { if (!(g & 1)) d.hit('bass', t, .4, { n: root + (g && root < 40 ? 7 : 0), d: 1.8 * beat, re: .1 }); d.hit('harp', t + .5 * beat, .13, { n: ch[[0, 2, 1, 3][g]] + 12, pan: .5 - g * .3, rv: .4 }); if (m) d.beat(t, .25 * beat, g & 1 ? 'b.b.' : 'k...', .8); }); } }
+  for (let T = D + 8; T < END - 6; T += .8 + R() * 1.5) { const n = pick(T < M ? [76, 81, 83, 85, 88] : [77, 79, 81, 84, 86]), pan = R() * 1.8 - .9, m = T < M ? 4 : 2 + Math.floor(R() * 3); at(T, (d, t) => { for (let i = 0; i < m; i++) d.hit('box', t + i * (T < M ? .06 : .09), .045, { n: n + 12 + (T < M ? 0 : (i % 2) * 2), pan, rv: .7 }); }); }
   // Handed to the desk a second at a time.
   return record({ bpm: 120, bars: END, beats: 2, seed: 95, echo: .75, feed: .42, room: .42, kit: ['kick', 'snare', 'brush', 'rim', 'hat', 'open', 'tick', 'noise', 'blip', 'toy', 'pipe', 'box', 'vibes', 'glass', 'keys', 'harp', 'bass', 'ooh', 'aah', 'strings', 'saw'] }, (d, k, t) => { for (const [o, fn] of plan[k]) fn(d, t + o); });
 };
