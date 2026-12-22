@@ -2,7 +2,7 @@
 // Needs ffmpeg, and Playwright as the tests do.
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { execFileSync } from 'child_process'; import { open } from '../test/shot.mjs';
 const here = import.meta.dirname, { p, done } = await open('music/blank.html'); p.setDefaultTimeout(0);
-for (const name of process.argv.length > 2 ? process.argv.slice(2) : ['sea', 'hotel', 'snow', 'garden', 'carnival', 'said', 'thought', 'making']) {
+for (const name of process.argv.length > 2 ? process.argv.slice(2) : ['sea', 'hotel', 'snow', 'garden', 'carnival', 'said', 'thought']) {
   const { rate, secs, data } = await p.evaluate(async name => {
     const { SONGS } = await import('/music/compose.js'), b = await SONGS[name](), n = b.length, half = b.sampleRate / 2, L = b.getChannelData(0), R = b.getChannelData(1), o = new Int16Array((n + 2 * half) * 2);
     for (let i = 0; i < n + 2 * half; i++) { const k = (i - half + n) % n; o[i * 2] = L[k] * 32767; o[i * 2 + 1] = R[k] * 32767; }
