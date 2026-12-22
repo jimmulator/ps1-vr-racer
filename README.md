@@ -10,6 +10,7 @@ A PlayStation 1 style racing game for Quest headsets, with simulated driving and
 - **The Garden Looks Back**: one lap from a croquet lawn, past flowers with eyes, through a canyon of gums and teeth, across a lake of milk and under giant mushrooms.
 - **Midnight Carnival**: one lap of a fairground adrift in space, down a helter skelter, through three hubless big wheels, round the gallopers, along a tunnel of love and home beside the ghost train.
 - **Everything You Ever Said**: one lap of people, as seen by something that has only ever read about them. A canyon of everything written down, a crowd who are all the average of each other, the windows still lit at three in the morning, the white space where nobody wrote it down, and goodbye.
+- **One Thought**: one lap of an AI being asked for a game. The request arrives in pieces, everything looks at everything, the same room happens until it is certain, one maybe is picked out of all the others, and then it gets made: lines, plain shapes, a crash, and a game that works. What it picks changes from race to race.
 
 ## Quest app
 
@@ -39,7 +40,7 @@ No build step, no libraries, no downloaded assets. Serve the folder over HTTPS (
 
 - `js/car.js` rigid body, four sprung wheels, combined-slip tyres with load sensitivity and heat, clutch, six-speed box, limited-slip differential, aero. The player's car runs at 500 Hz and rivals run the same model at 250 Hz.
 - `js/tracks.js` the list of circuits. `js/track.js` turns a circuit's plan into a road, its surfaces and the racing line. `js/driver.js` the rivals.
-- `js/world.js` The Drained Sea's scenery, lamps and sky. `js/realm.js` what the other places share; `js/hotel.js` Hotel Insomnia; `js/snow.js` Snow on Channel 3; `js/garden.js` The Garden Looks Back; `js/carnival.js` Midnight Carnival; `js/said.js` Everything You Ever Said. Worlds are built off the main thread (`js/build.js`, `js/loader.js`). `js/tex.js` every texture, painted in code at 64x64 in 16 colours.
+- `js/world.js` The Drained Sea's scenery, lamps and sky. `js/realm.js` what the other places share; `js/hotel.js` Hotel Insomnia; `js/snow.js` Snow on Channel 3; `js/garden.js` The Garden Looks Back; `js/carnival.js` Midnight Carnival; `js/said.js` Everything You Ever Said; `js/thought.js` One Thought. Worlds are built off the main thread (`js/build.js`, `js/loader.js`). `js/tex.js` every texture, painted in code at 64x64 in 16 colours.
 - `js/render.js` the PS1 look: vertex snapping, affine texturing, 5-bit colour with the console's dither matrix, vertex fog, and the CRT pass.
 - `js/models.js`, `js/ui.js`, `js/input.js`, `js/audio.js`, `js/main.js` cars and cockpit, screens, controls, synthesised sound, and the game loop.
 - `js/songs.js`, `music/` one song per circuit. Each is written as notes in `music/compose.js`, synthesised, and baked to .mp3 with `node music/bake.mjs`. No recordings or samples from elsewhere.

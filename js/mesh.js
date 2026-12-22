@@ -1,5 +1,5 @@
 // Geometry builder. 32-byte vertices: position, uv, normal + sky exposure, colour + lamp
-// light, and (texture layer, fog amount, sway, flags). Quads carry explicit texture spans.
+// light, and (texture layer, fog amount, sway, flags: 1 = card that faces you, the rest = high bits of the layer). Quads carry explicit texture spans.
 import { TEX } from './tex.js';
 import { TAU } from './math.js';
 export const STRIDE = 32;
@@ -17,7 +17,7 @@ export class Mesh {
     const nx = raw ? n[0] : n[0] * c + n[2] * s, nz = raw ? n[2] : n[2] * c - n[0] * s;
     this.i8[b + 20] = nx * 127; this.i8[b + 21] = n[1] * 127; this.i8[b + 22] = nz * 127; this.i8[b + 23] = this.sky * 127;
     for (let q = 0; q < 3; q++) this.u8[b + 24 + q] = Math.max(0, Math.min(255, col[q] * 128)); this.u8[b + 27] = Math.min(255, Math.max(0, lamp * 255));
-    this.u8[b + 28] = this.tex; this.u8[b + 29] = this.fog * 255; this.u8[b + 30] = Math.min(255, this.sway * 255); this.u8[b + 31] = this.flag; return i;
+    this.u8[b + 28] = this.tex & 255; this.u8[b + 29] = this.fog * 255; this.u8[b + 30] = Math.min(255, this.sway * 255); this.u8[b + 31] = this.flag | this.tex >> 8 << 1; return i;
   }
   static nrm(a, b, c) { const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], p = c[0] - a[0], q = c[1] - a[1], r = c[2] - a[2]; const n = [y * r - z * q, z * p - x * r, x * q - y * p], l = Math.hypot(...n) || 1; return n.map(v => v / l); }
   // a,b,c,d round the edge. `out` is a direction the face should point along.

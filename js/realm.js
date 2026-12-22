@@ -47,7 +47,7 @@ export class Realm extends World {
   halo2(m, x, y, z, s) { m.bill(x, y - s / 2, z, s, s); }
 
   // Tips over everything drawn into m since vertex n0, about a point.
-  lean(m, n0, c, q) { for (let i = n0; i < m.n; i++) { const a = i * 8, b = i * 32, p = quat.rot(q, [m.f[a] - c[0], m.f[a + 1] - c[1], m.f[a + 2] - c[2]]); if (m.u8[b + 31]) { for (let k = 0; k < 3; k++) m.f[a + k] = c[k] + p[k]; continue; } const n = quat.rot(q, [m.i8[b + 20], m.i8[b + 21], m.i8[b + 22]]); for (let k = 0; k < 3; k++) { m.f[a + k] = c[k] + p[k]; m.i8[b + 20 + k] = clamp(n[k], -127, 127); } } }
+  lean(m, n0, c, q) { for (let i = n0; i < m.n; i++) { const a = i * 8, b = i * 32, p = quat.rot(q, [m.f[a] - c[0], m.f[a + 1] - c[1], m.f[a + 2] - c[2]]); if (m.u8[b + 31] & 1) { for (let k = 0; k < 3; k++) m.f[a + k] = c[k] + p[k]; continue; } const n = quat.rot(q, [m.i8[b + 20], m.i8[b + 21], m.i8[b + 22]]); for (let k = 0; k < 3; k++) { m.f[a + k] = c[k] + p[k]; m.i8[b + 20 + k] = clamp(n[k], -127, 127); } } }
 
   // Open country. o: c (cell), margin, amp[zone] (how hilly), low[zone] (metres below the road), tex(zone, slope, x, z), tint[zone], rep, skip(x, z), shape(x, z, h, d)
   land(o) {
