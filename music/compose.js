@@ -406,7 +406,7 @@ const behind = () => {
 // it in the dark; others join; it meets its own reflection and is kind to it; people and machines
 // play it together; it climbs; and at the top everyone sings it, and then the small tune from
 // Everything You Ever Said, which was theirs all along. LIGHT is where each place begins, in seconds.
-const LIGHT = [0, 23, 45, 65, 88, 112, 150];
+const LIGHT = [0, 28.5, 50.6, 64.5, 84.9, 111.5, 150];
 const wayUp = () => {
   const [, RIVER, LAKE, GARDEN, CLIMB, ALL, END] = LIGHT, R = rng(1001), plan = Array.from({ length: END }, () => []), at = (T, fn) => { const k = Math.floor(T + 1e-6); if (k >= 0 && k < END) plan[k].push([Math.max(0, T - k), fn]); };
   const HOPE = [[0, 76, 1], [1, 72, .5], [1.5, 74, .5], [2, 76, 1], [3, 81, 2], [5, 77, 1], [6, 76, .5], [6.5, 74, .5], [7, 72, 1], [8, 74, 2], [10, 76, 1], [11, 72, .5], [11.5, 71, .5], [12, 69, 1], [13, 67, 1], [14, 72, 2]], UNDER = [[36, [60, 64, 67, 71]], [41, [60, 65, 67, 69]], [43, [59, 62, 65, 67]], [45, [60, 64, 67, 69]]], REST = [36, [55, 60, 64, 67]];
@@ -416,8 +416,8 @@ const wayUp = () => {
   const voice = (d, t, n, l, g, pan = 0, inst = 'ooh') => { d.hit(inst, t, g, { n, d: l * 1.12, at: Math.min(.14, l * .3), re: Math.min(.35, l * .4), loop: 1, off: R() * 2, pan, rv: .7 }); };
   const arp = (T, beat, n, chords, inst, g, div, key = 0, o = {}) => { for (let i = 0; i < n * div; i++) { const [, ch] = chords[Math.floor(i / div / 4) % chords.length]; at(T + i * beat / div, (d, t) => d.hit(inst, t, g * (i % div ? .75 : 1), { n: ch[[0, 2, 1, 3, 2, 1][i % 6]] + 12 + key, pan: Math.sin(i * 1.7) * .7, dl: .2, rv: .4, ...(inst === 'blip' ? { d: beat / div * .8, re: .03, lp: 2400 } : {}), ...o })); } };
   const drums = (T, beat, bars, lines, hats, g) => { for (let k = 0; k < bars; k++) at(T + k * 4 * beat, (d, t) => { d.beat(t, beat / 4, lines[k % lines.length], g); if (hats) d.beat(t, beat / 4, hats, g * .8); }); };
-  // Before the light: one voice, and the dark being quiet rather than empty.
-  let b = (RIVER - 1.5) / 16; at(0, (d, t) => d.pad('strings', t, RIVER, [36, 43, 55], .05, { lp: 380 })); tune(1.2, b, HOPE, (d, t, n, l) => { voice(d, t, n - 12, l, .2); d.hit('keys', t, .1, { n: n - 12, d: 2.3, re: .4, rv: .8 }); });
+  // Before the light: four notes on their own, then one voice picks them up, and the dark being quiet rather than empty.
+  let b = (RIVER - 1.5) / 20; at(0, (d, t) => d.pad('strings', t, RIVER, [36, 43, 55], .05, { lp: 380 })); tune(1.2, b, HOPE.slice(0, 4), (d, t, n) => d.hit('keys', t, .26, { n, d: 2.3, re: .4, rv: .9 })); tune(1.2 + 4 * b, b, HOPE, (d, t, n, l) => { voice(d, t, n - 12, l, .2); d.hit('keys', t, .1, { n: n - 12, d: 2.3, re: .4, rv: .8 }); });
   // The river of lanterns: another person every phrase half, each with their own voice.
   b = (LAKE - RIVER) / 32; for (const m of [0, 1]) { const T = RIVER + m * 16 * b; tune(T, b, HOPE, (d, t, n, l, q) => { voice(d, t, n - 12, l, .16, -.2); if (m || q >= 7) voice(d, t + .02, n, l, .11, .35); if (m) { voice(d, t + .03, n - 5 - (n % 12 === 11 || n % 12 === 5 ? 1 : 0), l, .07, -.6, 'aah'); if (q >= 7) d.hit('pipe', t, .08, { n, d: l * .95, at: .05, re: .1, pan: .7, rv: .6 }); } d.hit('box', t, .13, { n: n + 12, pan: .2, dl: .2, rv: .5 }); }); under(T, b, UNDER, (d, t, root, ch, c, l) => { d.pad('strings', t, l * 1.15, ch, .05, { lp: 700, cut2: 1500 }); d.hit('bass', t, .38, { n: root, d: l * .95, re: .4 }); if (m) d.hit('kick', t, .4, { lp: 200, rv: .4 }), d.hit('kick', t + l * .5, .3, { lp: 200, rv: .4 }); }); arp(T, b, 16, UNDER, 'harp', .11 + m * .04, m ? 2 : 1); }
   // The mirror lake: the tune, and a little later its own reflection answering, an octave down.
