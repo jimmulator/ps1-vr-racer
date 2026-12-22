@@ -4,15 +4,16 @@ import { clamp, lerp } from './math.js';
 import { WHEEL } from './models.js';
 import { SPEC } from './car.js';
 import { QUEST } from './gate.js';
+import { PHONE } from './phone.js';
 export const TURN = 3.4; // radians of wheel rotation at full lock
 export class Input {
   constructor() {
-    this.key = {}; this.edge = {}; this.wheel = 0; this.st = 0; this.hands = [null, null]; this.touch = { on: false, x: 0, thr: 0, brk: 0 }; this.prev = {}; this.device = 'key'; this.th = 0; this.br = 0;
+    this.key = {}; this.edge = {}; this.wheel = 0; this.st = 0; this.hands = [null, null]; this.touch = { on: false, x: 0, thr: 0, brk: 0 }; this.prev = {}; this.device = PHONE ? 'touch' : 'key'; this.th = 0; this.br = 0;
     addEventListener('keydown', e => { if (e.repeat) return; this.key[e.code] = 1; this.edge[e.code] = 1; this.device = 'key'; if (/Arrow|Space/.test(e.code)) e.preventDefault(); }); addEventListener('keyup', e => this.key[e.code] = 0); addEventListener('blur', () => this.key = {});
     // One pointer, held: a mouse, or a Quest controller aimed at the flat page. Left and right of centre steers, high is throttle, low is brake.
     this.ray = { on: false, x: 0, y: 0 }; const isRay = e => QUEST || e.pointerType !== 'touch', aim = e => { const r = this.ray; r.x = clamp((e.clientX / innerWidth - .5) / .32, -1, 1); r.y = e.clientY / innerHeight; };
     addEventListener('pointerdown', e => { if (!isRay(e) || e.target.id !== 'c') return; aim(e); this.ray.on = true; this.device = 'ray'; }); addEventListener('pointermove', e => { if (isRay(e)) aim(e); }); for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, () => this.ray.on = false);
-    const tp = e => { if (isRay(e) || e.type === 'pointerdown' && e.target.id !== 'c') return; this.device = 'touch'; const w = innerWidth, t = this.touch; t.on = true; if (e.clientX < w * .5) { if (e.type === 'pointerdown') t.sx = e.clientX, t.sid = e.pointerId; if (e.pointerId === t.sid) t.x = clamp((e.clientX - t.sx) / (w * .14), -1, 1); } else if (e.pointerId !== t.sid) { const b = e.clientY > innerHeight * .62; t.thr = b ? 0 : 1; t.brk = b ? 1 : 0; t.pid = e.pointerId; } }, up = e => { const t = this.touch; if (e.pointerId === t.sid) t.x = 0, t.sid = null; if (e.pointerId === t.pid) t.thr = t.brk = 0; }; for (const n of ['pointerdown', 'pointermove']) addEventListener(n, e => { if (n === 'pointermove' && e.pointerId !== this.touch.sid && e.pointerId !== this.touch.pid) return; tp(e); }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, up);
+    const tp = e => { if (PHONE || isRay(e) || e.type === 'pointerdown' && e.target.id !== 'c') return; this.device = 'touch'; const w = innerWidth, t = this.touch; t.on = true; if (e.clientX < w * .5) { if (e.type === 'pointerdown') t.sx = e.clientX, t.sid = e.pointerId; if (e.pointerId === t.sid) t.x = clamp((e.clientX - t.sx) / (w * .14), -1, 1); } else if (e.pointerId !== t.sid) { const b = e.clientY > innerHeight * .62; t.thr = b ? 0 : 1; t.brk = b ? 1 : 0; t.pid = e.pointerId; } }, up = e => { const t = this.touch; if (e.pointerId === t.sid) t.x = 0, t.sid = null; if (e.pointerId === t.pid) t.thr = t.brk = 0; }; for (const n of ['pointerdown', 'pointermove']) addEventListener(n, e => { if (n === 'pointermove' && e.pointerId !== this.touch.sid && e.pointerId !== this.touch.pid) return; tp(e); }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, up);
   }
   hit(n, v) { const p = this.prev[n]; this.prev[n] = v; return v && !p; }
   // xr: list of {hand, gp, pos (cockpit space)}; returns this frame's controls.

@@ -1,3 +1,4 @@
+import { PHONE, handheld } from './phone.js'; // first, so that it is ready before anything makes a sound
 import { m4, quat, clamp, lerp, mod, smooth, TAU } from './math.js';
 import { TRACKS } from './tracks.js';
 import { load } from './loader.js';
@@ -21,7 +22,7 @@ const save = { get: () => { try { return JSON.parse(localStorage.deadair || '{}'
 const CONTROLS = {
   xr: [['GAS', 'RIGHT TRIGGER'], ['BRAKE', 'LEFT TRIGGER'], ['STEER', 'EITHER STICK'], ['OR', 'GRIP + TURN WHEEL'], ['REVERSE', 'STOP, HOLD BRAKE'], ['RESET CAR', 'B'], ['MENU', 'Y'], ['RECENTRE', 'PRESS R STICK']],
   ray: [['GAS', 'HOLD TRIGGER / CLICK'], ['STEER', 'AIM LEFT OR RIGHT'], ['BRAKE', 'AIM LOW AND HOLD'], ['REVERSE', 'STOP, KEEP BRAKING'], ['MENU', 'BUTTON BELOW'], ['BETTER', 'PRESS ENTER VR']],
-  touch: [['STEER', 'LEFT THUMB, SLIDE'], ['GAS', 'RIGHT THUMB, HIGH'], ['BRAKE', 'RIGHT THUMB, LOW'], ['REVERSE', 'STOP, KEEP BRAKING'], ['MENU', 'BUTTON BELOW']],
+  touch: [['STEER', 'THE STICK'], ['GAS', 'BIG BUTTON'], ['BRAKE', 'SMALL ONE ABOVE'], ['REVERSE', 'STOP, KEEP BRAKING'], ['GEARS', 'AUTO, SEE SETTINGS']],
   pad: [['STEER', 'LEFT STICK'], ['GAS / BRAKE', 'RT / LT'], ['HANDBRAKE', 'B'], ['GEARS', 'RB / LB'], ['CAMERA', 'Y'], ['RESET CAR', 'BACK'], ['PAUSE', 'START']],
   key: [['STEER', 'A D OR ARROWS'], ['GAS / BRAKE', 'W S OR ARROWS'], ['HANDBRAKE', 'SPACE'], ['GEARS', 'E / Q'], ['CAMERA', 'C'], ['RESET CAR', 'R'], ['PAUSE', 'ESC']],
 };
@@ -166,9 +167,15 @@ function glass(v) { const { M, R } = G, V = m4.invRigid(m4.create(), v.world), V
 let rate = 0, low = 0, slow = 0; function pace(raw) { if (!low || raw > .1) return; slow = clamp(slow + (raw > 1.35 / rate ? 6 : -1), 0, 400); if (slow > 220) { xrS.updateTargetFrameRate(low).catch(() => {}); low = 0; } }
 let bz = 0; function buzz(dt) { if ((bz -= dt) > 0) return; bz = .045; const c = G.me.car; let k = 0; for (const w of c.wheels) { if (w.surf === 1 && Math.abs(c.fwd) > 4) k = Math.max(k, .5); if (w.surf === 2 && Math.abs(c.fwd) > 3) k = Math.max(k, .35); if (w.front) k = Math.max(k, smooth(.85, 1.6, w.rho) * smooth(5, 15, Math.abs(c.fwd)) * .45); } if (G.pulse) k = 1, G.pulse = 0; if (k > .04) for (const s of xrS.inputSources) s.gamepad?.hapticActuators?.[0]?.pulse?.(k, 50); }
 
+// Thumbs, on a phone.
+let pad = null; function thumbs() {
+  const I = G.input, go = () => G.state !== 'menu' && !G.paused, menu = () => G.state === 'menu', hit = k => () => { I.edge[k] = 1; }, gears = () => go() && !G.opt.auto;
+  pad = handheld(HOST?.root || document.body, { skin: { page: '#0c0812', ink: '#fff4d8', face: '#302848', edge: '#ff7848', main: '#a83430', well: '#ff784855', round: '14px', small: '4px', font: '"Courier New",monospace' }, stick: { on: () => !G.paused, menu, nav: (x, y) => hit(x ? x < 0 ? 'ArrowLeft' : 'ArrowRight' : y < 0 ? 'ArrowUp' : 'ArrowDown')(), to: x => { I.touch.x = x; } },
+    keys: { a: { text: () => menu() ? 'Choose' : G.paused ? 'Carry on' : 'GAS', down: () => { if (menu()) hit('Enter')(); else if (G.paused) hit('KeyP')(); else I.touch.thr = 1; }, up: () => { I.touch.thr = 0; } }, b: { text: () => G.paused ? 'Quit' : 'Brake', on: () => !menu(), down: () => { if (G.paused) hit('KeyQ')(); else I.touch.brk = 1; }, up: () => { I.touch.brk = 0; } }, c: { text: 'View', on: go, down: hit('KeyC') }, l1: { text: 'Gear down', on: gears, down: hit('KeyQ') }, l2: { text: 'Gear up', on: gears, down: hit('KeyE') }, menu: { text: 'Menu', on: go, down: hit('KeyP') } } });
+}
 let loop = 0, fault = null; const restart = () => { cancelAnimationFrame(loop); loop = requestAnimationFrame(flat); };
 function flat(t) {
-  if (xrS) return; loop = requestAnimationFrame(flat); $('menu').hidden = G.state === 'menu'; if (G.state !== 'menu' && !QUEST) tell(''); const dt = step(t); frame++; G.xr = false; const cv = $('c'), w = Math.round(innerWidth * Math.min(devicePixelRatio, 2)), h = Math.round(innerHeight * Math.min(devicePixelRatio, 2)); if (cv.width !== w || cv.height !== h) cv.width = w, cv.height = h;
+  if (xrS) return; loop = requestAnimationFrame(flat); $('menu').hidden = PHONE || G.state === 'menu'; pad?.(); if (G.state !== 'menu' && !QUEST) tell(''); const dt = step(t); frame++; G.xr = false; const cv = $('c'), w = Math.round(cv.clientWidth * Math.min(devicePixelRatio, 2)), h = Math.round(cv.clientHeight * Math.min(devicePixelRatio, 2)); if (cv.width !== w || cv.height !== h) cv.width = w, cv.height = h;
   G.tick(dt, null); G.cabin(dt, null); screens(); const { M, R } = G, c = G.me.car; drawHUD(G.hud, G); hudT = R.canvasTex(G.hud.cv, hudT); render(dt);
 }
 function render(dt) {
@@ -218,10 +225,10 @@ function leave(s) { if (xrS !== s) return; xrS = null; last = 0; G.xr = G.noPads
 
 export const ready = (async () => {
   try { await G.load(t => HOST ? HOST.say(t) : $('say').textContent = t); } catch (e) { if (HOST) throw e; $('say').textContent = 'COULD NOT START: ' + e.message; console.error(e); return; }
-  gl = G.R.gl; window.GAME = G; $('load')?.remove(); $('ui').hidden = false; gl.canvas.addEventListener('webglcontextlost', () => tell('The headset reset the graphics. Reload this page to carry on.'));
+  gl = G.R.gl; window.GAME = G; $('load')?.remove(); $('ui').hidden = false; if (PHONE) thumbs(); gl.canvas.addEventListener('webglcontextlost', () => tell('The headset reset the graphics. Reload this page to carry on.'));
   // On a Quest the door to VR is always there, even if the browser is unsure: trying it is how we find out why.
-  if (QUEST) $('full').textContent = 'Flat full screen'; $('vr').onclick = enter; $('menu').onclick = () => G.toMenu(); const door = async first => { const bad = await check(), show = !bad || QUEST; if (xrS) return; $('vr').hidden = !show; $('send').hidden = show; $('send').href = SEND; if (show !== !!G.vrDoor) { G.vrDoor = show ? enter : null; if (G.menu.id === 'main') G.menuMain(); } if (bad && (first || QUEST)) tell(bad); else if (!opening) tell(''); };
+  if (QUEST) $('full').textContent = 'Flat full screen'; $('vr').onclick = enter; $('menu').onclick = () => G.toMenu(); const door = async first => { const bad = await check(), show = !bad || QUEST; if (xrS) return; $('vr').hidden = !show; $('send').hidden = show || PHONE; $('send').href = SEND; if (show !== !!G.vrDoor) { G.vrDoor = show ? enter : null; if (G.menu.id === 'main') G.menuMain(); } if (bad && (first && !PHONE || QUEST)) tell(bad); else if (!opening) tell(''); };
   if (QUEST) G.input.device = 'ray'; door(!HOST); navigator.xr?.addEventListener?.('devicechange', () => door(false));
   const go = () => { if (parked) return; G.snd.start(); G.snd.play?.(G.n); }; addEventListener('pointerdown', go); addEventListener('keydown', go); let ty = 0; $('c').addEventListener('pointerup', e => { if (G.state !== 'menu' || xrS || parked) return; const r = $('c').getBoundingClientRect(), a = r.width / r.height, A = 4 / 3, H = a > A ? r.height : r.width / A, y = ((e.clientY - r.top - r.height / 2) / H * 1.03 + .5) * 240, m = G.menu, n = m.items().length, st = m.lines ? 196 : m.table ? 158 : m.id === 'track' ? 92 : 122, top = Math.max(0, Math.min(m.sel - 4, n - 9)), i = Math.floor((y - st + 3) / 13) + top; if (i >= 0 && i < n) { m.sel = i; G.menuInput({ ok: 1 }); } });
-  $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); document.addEventListener('visibilitychange', () => { if (parked) return; last = 0; if (document.hidden) G.snd.cx?.suspend(); else G.snd.cx?.resume(); }); window.STEP = { flat: dt => { frame++; G.tick(dt, null); G.cabin(dt, null); screens(); drawHUD(G.hud, G); hudT = G.R.canvasTex(G.hud.cv, hudT); }, render, enter }; if (HOST) await resume(); else if (!q.has('hold')) restart(); window.READY = true; if (!HOST && (APP || granted)) launch();
+  $('full').hidden = PHONE; $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); document.addEventListener('visibilitychange', () => { if (parked) return; last = 0; if (document.hidden) G.snd.cx?.suspend(); else G.snd.cx?.resume(); }); window.STEP = { flat: dt => { frame++; G.tick(dt, null); G.cabin(dt, null); screens(); drawHUD(G.hud, G); hudT = G.R.canvasTex(G.hud.cv, hudT); }, render, enter }; if (HOST) await resume(); else if (!q.has('hold')) restart(); window.READY = true; if (!HOST && (APP || granted) && !PHONE) launch();
 })();
