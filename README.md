@@ -43,4 +43,6 @@ In a headset, one game pixel covers the same angle as a pixel of a 320x240 pictu
 
 `node test/car.js` checks the car against real-world figures and has rivals lap the circuit. `node test/world.js <n>` checks a circuit's scenery and `node test/lap.mjs <n>` times rivals round it. `node test/race.mjs <n>` races it to the flag and takes stills. `test/play.mjs`, `test/look.mjs` and `test/vr.mjs` drive the page in Chrome, the last through Meta's WebXR emulator.
 
+No two circuits share scenery: `node test/unique.mjs` fails if a texture turns up in more than one.
+
 Run `node test/version.mjs` before every release, so browsers fetch the new files.

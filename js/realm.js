@@ -32,12 +32,12 @@ export class Realm extends World {
         const o = S.cut ? 0 : .3, top = S.cut ? 0 : t; m.set({ tex: S.side || S.verge || S.road, sky }); m.quad(A(s * (w + o), top), B(s * (W + o), top), B(s * (W + o + (S.slope || 0)), -S.drop), A(s * (w + o + (S.slope || 0)), -S.drop), { out: out.map(v => -v), uv: [va / S.rep, 0, vb / S.rep, S.drop / S.rep] });
       }
       if (S.under) { m.set({ tex: S.side || S.road, col: [.6, .6, .7] }); m.quad(A(-T.wallL[i] - .3, -S.drop), A(T.wallR[i] + .3, -S.drop), B(T.wallR[J] + .3, -S.drop), B(-T.wallL[J] - .3, -S.drop), { out: [0, -1, 0], uv: [0, va / S.rep, 4, vb / S.rep] }); }
-      if (T.kerb[i]) { const bright = () => S.kerbCol || [.9, .9, .9], K = S.kerb || 'kerb'; for (const s of [-1, 1]) { strip(s * (h - .2), s * (h + .45), s * (H - .2), s * (H + .45), K, 1, .012, .055, bright, [0, -va / 2, .5, -vb / 2]); strip(s * (h + .45), s * (h + 1), s * (H + .45), s * (H + 1), K, 1, .055, .012, bright, [.5, -va / 2, 1, -vb / 2]); } }
+      if (T.kerb[i]) { const bright = () => S.kerbCol || [.9, .9, .9], K = S.kerb; for (const s of [-1, 1]) { strip(s * (h - .2), s * (h + .45), s * (H - .2), s * (H + .45), K, 1, .012, .055, bright, [0, -va / 2, .5, -vb / 2]); strip(s * (h + .45), s * (h + 1), s * (H + .45), s * (H + 1), K, 1, .055, .012, bright, [.5, -va / 2, 1, -vb / 2]); } }
     }
     const L = this.T.at(9, 0), m = this.mesh(9, 'checker'), w = T.hw[9] - .2, a = d => T.at(9, d, .02), b = d => T.at(10, d, .02); m.quad(a(-w), a(w), b(w), b(-w), { out: [0, 1, 0], uv: [0, 0, 6, 1] });
   }
   // Arrows outside the corners you cannot flatten.
-  arrows(tex = 'chevron', size = 1.6, over = .008) { const { T } = this; for (let i = 0; i < T.N; i += 9) if (Math.abs(T.k[i]) > over) { const s = T.k[i] > 0 ? -1 : 1, w = (s < 0 ? T.wallL[i] : T.wallR[i]) + .35, a = T.at(i, s * w, 1.2), b = T.at(i + size * .95, s * w, 1.2), m = this.mesh(i, tex), up = p => [p[0], p[1] + size, p[2]]; m.quad(a, b, up(b), up(a), { two: true }); } }
+  arrows(tex, size = 1.6, over = .008) { const { T } = this; for (let i = 0; i < T.N; i += 9) if (Math.abs(T.k[i]) > over) { const s = T.k[i] > 0 ? -1 : 1, w = (s < 0 ? T.wallL[i] : T.wallR[i]) + .35, a = T.at(i, s * w, 1.2), b = T.at(i + size * .95, s * w, 1.2), m = this.mesh(i, tex), up = p => [p[0], p[1] + size, p[2]]; m.quad(a, b, up(b), up(a), { two: true }); } }
 
   // --- shapes ---
   ball(m, x, y, z, r, o = {}) { const nu = o.nu || 10, nv = o.nv || 6, sy = o.sy || 1, sz = o.sz || 1, e0 = o.from ?? -Math.PI / 2, e1 = o.to ?? Math.PI / 2; m.grid(nu, nv, (i, j) => { const A = i / nu * TAU, e = lerp(e0, e1, j / nv), c = Math.cos(e), n = [Math.cos(A) * c, Math.sin(e), Math.sin(A) * c]; return { p: [x + n[0] * r, y + n[1] * r * sy, z + n[2] * r * sz], uv: o.uv ? o.uv(n, i / nu, j / nv) : [i / nu * (o.ru || 2), -j / nv * (o.rv || 1)], col: o.shade?.(n) }; }, { wrap: true, flip: true }); }
