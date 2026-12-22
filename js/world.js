@@ -199,8 +199,8 @@ export class World {
   facts() { return { eyes: this.eyes, light: this.light, keep: this.keep }; }
   upload(r) { for (const _ of this.uploading(r)); }
   *uploading(r) {
-    r.bag = this.bag = []; const up = c => { const o = {}; for (const k of ['op', 'cut', 'add']) if (c[k]) { const g = r.upload(c[k]); if (g) o[k] = g; } return o; }; this.sets = []; this.crowds = [[], [], []];
-    let n = 0; for (const [k, c] of this.chunks) { if (++n % 6 === 0) { yield; r.bag = this.bag; } const u = up(c); if (/^(far_|sleeper|clock|mast|hand|hold|hang|isle|light|ship|clouds|kites)/.test(k)) for (const q of Object.values(u)) q.far = k !== 'kites' && !k.startsWith('ship') && !k.startsWith('hold'); const g = /^g(\d)/.exec(k); (g ? this.crowds[g[1]] : this.sets).push(u); } this.chunks = null; this.g = {}; for (const k in this.dynSrc) this.g[k] = up(this.dynSrc[k]); this.dynSrc = null; r.bag = null; this.stage();
+    r.bag = this.bag = []; const up = c => { const o = {}; for (const k of ['op', 'cut', 'add']) if (c[k]) { const g = r.upload(c[k]); if (g) o[k] = g; } return o; }; this.sets = []; this.late = []; this.crowds = [[], [], []];
+    let n = 0; for (const [k, c] of this.chunks) { if (++n % 6 === 0) { yield; r.bag = this.bag; } const u = up(c); if (/^(far_|sleeper|clock|mast|hand|hold|hang|isle|light|ship|clouds|kites)/.test(k)) for (const q of Object.values(u)) q.far = k !== 'kites' && !k.startsWith('ship') && !k.startsWith('hold'); const g = /^g(\d)/.exec(k); (g ? this.crowds[g[1]] : this.later?.(k) ? this.late : this.sets).push(u); } this.chunks = null; this.g = {}; for (const k in this.dynSrc) this.g[k] = up(this.dynSrc[k]); this.dynSrc = null; r.bag = null; this.stage();
   }
   stage() {
     const M = () => m4.create(); this.wh = [[-560, 74, 250, 190, 150, .021, 0, 2.2], [-440, 104, 200, 260, 170, -.016, 2.1, 3.1], [500, 118, 330, 330, 190, .013, 4, 2.6], [120, 84, -190, 210, 60, .018, 1, 1.5]].map(a => ({ a, m: M() })); this.m = { beam: M(), sky: M(), eyes: [M(), M()], lids: [M(), M(), M(), M()] };
