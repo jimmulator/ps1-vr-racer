@@ -93,7 +93,7 @@ export function buildTrack(def = SEA) {
   blur(vl, 30); blur(vr, 30);
   for (let i = 0; i < N; i++) { T.wallL[i] = T.hw[i] + vl[i]; T.wallR[i] = T.hw[i] + vr[i]; }
 
-  racingLine(T); return equip(T, def);
+  racingLine(T, Float32Array.from(T.zone, z => zs[z].grip ?? 1)); return equip(T, def);
 }
 // The parts that cannot be posted between threads.
 export function equip(T, def) {
@@ -136,7 +136,7 @@ export function equip(T, def) {
 }
 
 // Racing line: pull a string tight inside the road, then find how fast it can be driven.
-function racingLine(T) {
+function racingLine(T, grip) {
   const { N, ds } = T, o = new Float32Array(N), M = 1.35;
   for (const step of [16, 8, 4, 2, 1]) for (let it = 0; it < 500; it++) for (let i = 0; i < N; i += 1) {
     if (i % step) continue;
@@ -156,10 +156,10 @@ function racingLine(T) {
   const MU = 1.12, G = 9.81;
   for (let i = 0; i < N; i++) {
     const k = Math.abs(kk[i]) + 1e-5, bk = -Math.sign(kk[i]) * T.bank[i];
-    v[i] = Math.min(75, Math.sqrt(G * (MU + bk) / Math.max(k - .00038, 1e-4)));
+    v[i] = Math.min(75, Math.sqrt(G * (MU * grip[i] + bk) / Math.max(k - .00038, 1e-4)));
   }
   for (let p = 0; p < 2; p++) {
-    for (let i = N - 1; i >= 0; i--) { const j = (i + 1) % N, lat = v[j] ** 2 * Math.abs(kk[j]) / (G * MU); v[i] = Math.min(v[i], Math.sqrt(v[j] ** 2 + 2 * ds * G * (.92 * Math.sqrt(Math.max(.05, 1 - lat * lat)) + T.grade[i]))); }
+    for (let i = N - 1; i >= 0; i--) { const j = (i + 1) % N, mu = MU * grip[j], lat = v[j] ** 2 * Math.abs(kk[j]) / (G * mu); v[i] = Math.min(v[i], Math.sqrt(v[j] ** 2 + 2 * ds * G * (.92 * grip[j] * Math.sqrt(Math.max(.05, 1 - lat * lat)) + T.grade[i]))); }
     for (let i = 0; i < N; i++) { const j = (i + 1) % N; v[j] = Math.min(v[j], Math.sqrt(v[i] ** 2 + 2 * ds * Math.min(6.2, 170 / Math.max(v[i], 1)))); }
   }
   T.line = Float32Array.from(line); T.lineK = Float32Array.from(kk); T.lineV = v;

@@ -2,4 +2,5 @@
 import { SEA } from './track.js';
 import { World } from './world.js';
 import { HOTEL, Hotel } from './hotel.js';
-export const TRACKS = [{ ...SEA, World }, { ...HOTEL, World: Hotel }];
+import { SNOW, Snow } from './snow.js';
+export const TRACKS = [{ ...SEA, World }, { ...HOTEL, World: Hotel }, { ...SNOW, World: Snow }];

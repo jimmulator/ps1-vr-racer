@@ -1,6 +1,6 @@
-// Enters real WebXR code paths through Meta's emulator (iwer), with stereo on.  usage: node test/vr.mjs <iwer.min.js>
+// Enters real WebXR code paths through Meta's emulator (iwer), with stereo on.  usage: node test/vr.mjs <iwer.min.js> [n]
 import { open } from './shot.mjs'; import fs from 'fs';
-const { p, done } = await open('index.html?hold', { init: { path: process.argv[2] }, viewport: { width: 1400, height: 700 } });
+const { p, done } = await open('index.html?hold&track=' + (process.argv[3] || 0), { init: { path: process.argv[2] }, viewport: { width: 1400, height: 700 } });
 await p.waitForFunction('window.READY', null, { timeout: 90000 });
 console.log(await p.evaluate(async () => { const { XRDevice, metaQuest3 } = IWER; const d = window.dev = new XRDevice(metaQuest3); d.installRuntime({ forceInstall: true }); d.stereoEnabled = true; d.position.set(0, 1.2, 0); d.controllers.right.position.set(.2, .9, -.35); d.controllers.left.position.set(-.2, .9, -.35); await STEP.enter(); return 'supported ' + await navigator.xr.isSessionSupported('immersive-vr'); }));
 const wait = ms => p.waitForTimeout(ms), st = () => p.evaluate(() => { const c = GAME.me.car; return JSON.stringify({ state: GAME.state, menu: GAME.menu.id, sel: GAME.menu.sel, kmh: +(c.fwd * 3.6).toFixed(1), wheel: +GAME.input.wheel.toFixed(2), steer: +c.in.steer.toFixed(2), thr: c.in.throttle, hands: GAME.input.hands.map(h => !!h), gear: c.gear, gl: GAME.R.gl.getError(), tris: GAME.R.stats }); });
