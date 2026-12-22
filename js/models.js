@@ -6,6 +6,7 @@ import { TAU } from './math.js';
 export const SEAT = [-.37, .635, .22];                    // the driver's eyes
 export const WHEEL = { c: [-.37, .30, -.20], tilt: .38, r: .178 };   // steering wheel
 export const TV = { c: [.075, .335, -.53], w: .30, h: .225, yaw: -.46, pitch: 0 };
+export const PANEL = { c: [-.37, .82, -1.0], w: .96, h: .72, yaw: 0, pitch: 0 }; // the menu, hung in the windscreen while you choose in VR
 export const MIRROR = { c: [.02, .875, -.36], w: .27, h: .085, yaw: -.36, pitch: 0 };
 const G = -.46;
 

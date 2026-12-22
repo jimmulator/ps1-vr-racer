@@ -10,11 +10,20 @@ import * as MD from './models.js';
 import { Screen, drawTV, drawHUD, fmt, ORD } from './ui.js';
 import { Input, TURN } from './input.js';
 import { Sound } from './audio.js';
+import { QUEST, SEND, check, why } from './gate.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 const NAMES = ['YOU', 'M. HOLLOW', 'I. VESPER', 'ANSEL GREY', 'DR. TIDE', 'NO SIGNAL'], PAINT = [[1.15, .98, .55], [1.1, .28, .22], [.30, .62, .85], [.95, .92, .85], [.30, .72, .50], [.30, .27, .36]];
 const START = 10, GRID = 5; // finish line and row spacing, in track samples
 const save = { get: () => { try { return JSON.parse(localStorage.deadair || '{}'); } catch { return {}; } }, put: o => { try { localStorage.deadair = JSON.stringify(o); } catch {} } };
+
+const CONTROLS = {
+  xr: [['GAS', 'RIGHT TRIGGER'], ['BRAKE', 'LEFT TRIGGER'], ['STEER', 'EITHER STICK'], ['OR', 'GRIP + TURN WHEEL'], ['REVERSE', 'STOP, HOLD BRAKE'], ['RESET CAR', 'B'], ['MENU', 'Y'], ['RECENTRE', 'PRESS R STICK']],
+  ray: [['GAS', 'HOLD TRIGGER / CLICK'], ['STEER', 'AIM LEFT OR RIGHT'], ['BRAKE', 'AIM LOW AND HOLD'], ['REVERSE', 'STOP, KEEP BRAKING'], ['MENU', 'BUTTON BELOW'], ['BETTER', 'PRESS ENTER VR']],
+  touch: [['STEER', 'LEFT THUMB, SLIDE'], ['GAS', 'RIGHT THUMB, HIGH'], ['BRAKE', 'RIGHT THUMB, LOW'], ['REVERSE', 'STOP, KEEP BRAKING'], ['MENU', 'BUTTON BELOW']],
+  pad: [['STEER', 'LEFT STICK'], ['GAS / BRAKE', 'RT / LT'], ['HANDBRAKE', 'B'], ['GEARS', 'RB / LB'], ['CAMERA', 'Y'], ['RESET CAR', 'BACK'], ['PAUSE', 'START']],
+  key: [['STEER', 'A D OR ARROWS'], ['GAS / BRAKE', 'W S OR ARROWS'], ['HANDBRAKE', 'SPACE'], ['GEARS', 'E / Q'], ['CAMERA', 'C'], ['RESET CAR', 'R'], ['PAUSE', 'ESC']],
+};
 
 class Game {
   constructor() {
@@ -35,10 +44,14 @@ class Game {
   lapTime() { return this.state === 'race' || this.state === 'done' ? (this.me.done ?? this.time) - this.me.t0 : 0; }
 
   // --- menus -------------------------------------------------------------------
-  menuMain() { this.menu = { id: 'main', sel: 0, items: () => [{ label: 'RACE', go: () => this.begin('race') }, { label: 'TIME TRIAL', go: () => this.begin('trial') }, { label: 'SETTINGS', go: () => this.menuSet() }] }; }
+  menuMain() { this.menu = { id: 'main', sel: 0, items: () => [...(this.vrDoor && !this.xr ? [{ label: 'ENTER VR', go: () => this.vrDoor() }] : []), { label: this.vrDoor && !this.xr ? 'RACE ON THIS SCREEN' : 'RACE', go: () => this.ready('race') }, { label: 'TIME TRIAL', go: () => this.ready('trial') }, { label: 'CONTROLS', go: () => this.menuCtl() }, { label: 'SETTINGS', go: () => this.menuSet() }] }; }
+  // The first start on each kind of controller goes by way of this page.
+  ready(mode) { const k = this.ctlKind(); if (this.seen?.[k]) this.begin(mode); else this.menuCtl(mode); }
+  ctlKind() { return this.xr ? 'xr' : this.input.device; }
+  menuCtl(mode) { this.menu = { id: 'ctl', sel: 0, title: () => 'CONTROLS', lines: () => (CONTROLS[this.ctlKind()] || CONTROLS.key).filter(l => l[0] !== 'BETTER' || this.vrDoor), items: () => [mode ? { label: this.xr ? 'PULL TRIGGER TO START' : 'START', go: () => { (this.seen ||= {})[this.ctlKind()] = 1; this.begin(mode); } } : { label: 'BACK', go: () => this.menuMain() }] }; }
   menuSet() { const o = this.opt, yn = (label, k) => ({ label, val: () => o[k] ? 'ON' : 'OFF', ch: () => o[k] = o[k] ? 0 : 1 }), pick = (label, k, v) => ({ label, val: () => v[o[k]], ch: d => o[k] = mod(o[k] + d, v.length) }); this.menu = { id: 'set', sel: 0, title: () => 'SETTINGS', items: () => [pick('RIVALS', 'level', ['NOVICE', 'CLUB', 'PRO']), { label: 'LAPS', val: () => o.laps, ch: d => o.laps = mod(o.laps - 1 + d, 10) + 1 }, pick('GEARS', 'auto', ['MANUAL', 'AUTO']), yn('TRACTION', 'tc'), yn('ABS', 'abs'), yn('SLIDE HELP', 'help'), pick('PICTURE', 'pix', ['320X240', '480X360', '640X480']), yn('TV GLOW', 'crt'), yn('WOBBLE', 'wob'), yn('CALM VIEW', 'horizon'), pick('SPEED', 'units', ['KM/H', 'MPH']), { label: 'MUSIC', val: () => o.music, ch: d => o.music = clamp(o.music + d, 0, 10) }, { label: 'BACK', go: () => this.menuMain() }] }; }
   menuDone() { const order = this.order(); this.menu = { id: 'done', sel: 0, title: () => this.place === 1 ? 'YOU WIN' : ORD[this.place - 1] + ' PLACE', sub: () => 'BEST LAP ' + fmt(this.me.best), table: () => order.map((r, i) => ({ pos: ORD[i], name: r.name, time: r.done ? fmt(r.done) : '- - -', me: r === this.me })), items: () => [{ label: 'RACE AGAIN', go: () => this.begin('race') }, { label: 'MAIN MENU', go: () => this.toMenu() }] }; this.state = 'menu'; }
-  hint() { return this.input.device === 'touch' ? 'TAP TO CHOOSE' : this.input.device === 'pad' ? 'D-PAD: CHOOSE   A: SELECT' : 'ARROWS: CHOOSE   ENTER: SELECT'; }
+  hint() { return this.input.device === 'ray' ? 'POINT AND CLICK TO CHOOSE' : this.input.device === 'touch' ? 'TAP TO CHOOSE' : this.input.device === 'pad' ? 'D-PAD: CHOOSE   A: SELECT' : 'ARROWS: CHOOSE   ENTER: SELECT'; }
   menuInput(o) { const m = this.menu, it = m.items(); if (o.menuY) { m.sel = mod(m.sel + o.menuY, it.length); this.snd.beep(520, .05, .12); } const c = it[m.sel]; if (c.ch && (o.menuX || o.ok)) { c.ch(o.menuX || 1); this.apply(); this.snd.beep(700, .06, .12); } else if (c.go && o.ok) { this.snd.beep(880, .12, .18); c.go(); } else if (o.pause && m.id !== 'main') this.toMenu(); }
   toMenu() { this.state = 'menu'; this.paused = false; this.mode = 'race'; this.menuMain(); this.lineUp(); this.sky = 0; }
   begin(mode) { this.mode = mode; this.laps = this.opt.laps; this.lineUp(); this.state = mode === 'race' ? 'count' : 'race'; this.countT = 4.2; this.count = 4; this.time = 0; this.msg = null; this.paused = false; this.sky = mode === 'trial' ? .0 : 0; this.zone = -1; this.place = 6; this.ghostPlay = null; }
@@ -96,7 +109,7 @@ class Game {
     const yt = c.p[1] - h.y; this.heave += (yt - this.heave) * (1 - Math.exp(-dt * (calm ? 7 : 40))); const p = [c.p[0], h.y + clamp(this.heave, .3, .8), c.p[2]]; if (Math.abs(yt - .46) > .5) p[1] = c.p[1]; m4.fromQP(M.pit, this.qc, p);
     const tl = quat.axis(1, 0, 0, -MD.WHEEL.tilt), qw = quat.mul(tl, quat.axis(0, 0, 1, this.input.wheel)), L = (o, q, pos) => m4.mul(o, M.pit, m4.fromQP(M.t, q, pos)); L(M.rim, qw, MD.WHEEL.c); const na = 2.356 - Math.min(8400, c.rpm) / 8000 * 4.712; L(M.ndl, quat.axis(0, 0, 1, na), [MD.WHEEL.c[0], .3155, -.474]);
     for (const s of [0, 1]) { const H = this.input.hands[s], pose = hands && hands[s]; if (H || !pose) { const home = s ? 0 : Math.PI, a = H ? H.a : this.input.wheel + home, r = MD.WHEEL.r, off = quat.rot(tl, [Math.cos(a) * r, Math.sin(a) * r, 0]); L(M.h[s], quat.mul(tl, quat.axis(0, 0, 1, a - home + (s ? 1 : -1) * Math.PI / 2)), MD.WHEEL.c.map((v, i) => v + off[i])); } else L(M.h[s], quat.mul(pose.q, s ? [-.5, .5, .5, .5] : [-.5, -.5, -.5, .5]), pose.p); }
-    const face = (o, D) => { const q = quat.mul(quat.axis(0, 1, 0, D.yaw), quat.axis(1, 0, 0, D.pitch)); const m = m4.mul(o, M.pit, m4.fromQP(M.t, q, D.c)); for (let i = 0; i < 3; i++) { m[i] *= D.w / 2; m[4 + i] *= D.h / 2; } return m; }; face(M.tv, MD.TV); face(M.mir, MD.MIRROR);
+    const face = (o, D) => { const q = quat.mul(quat.axis(0, 1, 0, D.yaw), quat.axis(1, 0, 0, D.pitch)); const m = m4.mul(o, M.pit, m4.fromQP(M.t, q, D.c)); for (let i = 0; i < 3; i++) { m[i] *= D.w / 2; m[4 + i] *= D.h / 2; } return m; }; face(M.tv, this.xr && this.state === 'menu' ? MD.PANEL : MD.TV); face(M.mir, MD.MIRROR);
   }
 }
 
@@ -111,10 +124,13 @@ function mirror(sc) { // a third, tiny camera looking back over your shoulder
 }
 
 function xrFrame(t, f) {
-  xrS.requestAnimationFrame(xrFrame); const pose = f.getViewerPose(ref); if (!pose) return; if (last) pace((t - last) / 1000); const dt = step(t); frame++; G.xr = true; const { M, R } = G;
+  if (!xrS) return; xrS.requestAnimationFrame(xrFrame); try { xrDraw(t, f); } catch (e) { console.error(e); fault = e; xrS.end().catch(() => {}); }
+}
+function xrDraw(t, f) {
+  const pose = f.getViewerPose(ref); if (!pose) return; if (last) pace((t - last) / 1000); const dt = step(t); frame++; G.xr = true; const { M, R } = G;
   if (!base || G.wantCentre) { const p = pose.transform.position, o = pose.transform.orientation, z = quat.rot([o.x, o.y, o.z, o.w], [0, 0, -1]), yaw = Math.atan2(-z[0], -z[2]), q = quat.axis(0, 1, 0, -yaw), h = quat.rot(q, [p.x, p.y, p.z]); base = m4.fromQP(m4.create(), q, MD.SEAT.map((v, i) => v - h[i])); G.wantCentre = false; } // XR space -> cabin space
   const src = [], hands = [null, null]; for (const s of xrS.inputSources) { let pos = null; if (s.gripSpace) { const g = f.getPose(s.gripSpace, ref); if (g) { const m = m4.mul(m4.create(), base, g.transform.matrix); pos = [m[12], m[13], m[14]]; const o = g.transform.orientation, yq = matQuat(base); if (s.handedness !== 'none') hands[s.handedness === 'left' ? 0 : 1] = { p: pos, q: quat.mul(yq, [o.x, o.y, o.z, o.w]) }; } } src.push({ hand: s.handedness, gp: s.gamepad, pos }); }
-  G.tick(dt, src); G.cabin(dt, hands); buzz(dt); screens();
+  G.noPads = !src.some(s => s.gp?.buttons?.length); G.tick(dt, src); G.cabin(dt, hands); buzz(dt); screens();
   const rig = m4.mul(m4.create(), M.pit, base), lay = xrS.renderState.baseLayer, vs = pose.views.map(v => { const w = m4.mul(m4.create(), rig, v.transform.matrix); return { v, world: w, pos: [w[12], w[13], w[14]], proj: v.projectionMatrix }; });
   const cw = new Float32Array(vs[0].world); if (vs[1]) for (const i of [12, 13, 14]) cw[i] = (vs[0].world[i] + vs[1].world[i]) / 2; const cen = m4.invRigid(m4.create(), cw), sc = G.scene([cw[12], cw[13], cw[14]], true, dt); mirror(sc);
   const tg = vs.map((v, i) => R.draw(i, v, cen, sc, 277 * dens())); gl.bindFramebuffer(gl.FRAMEBUFFER, lay.framebuffer);
@@ -127,8 +143,9 @@ function glass(v) { const { M, R } = G, V = m4.invRigid(m4.create(), v.world), V
 let rate = 0, low = 0, slow = 0; function pace(raw) { if (!low || raw > .1) return; slow = clamp(slow + (raw > 1.35 / rate ? 6 : -1), 0, 400); if (slow > 220) { xrS.updateTargetFrameRate(low).catch(() => {}); low = 0; } }
 let bz = 0; function buzz(dt) { if ((bz -= dt) > 0) return; bz = .045; const c = G.me.car; let k = 0; for (const w of c.wheels) { if (w.surf === 1 && Math.abs(c.fwd) > 4) k = Math.max(k, .5); if (w.surf === 2 && Math.abs(c.fwd) > 3) k = Math.max(k, .35); if (w.front) k = Math.max(k, smooth(.85, 1.6, w.rho) * smooth(5, 15, Math.abs(c.fwd)) * .45); } if (G.pulse) k = 1, G.pulse = 0; if (k > .04) for (const s of xrS.inputSources) s.gamepad?.hapticActuators?.[0]?.pulse?.(k, 50); }
 
+let loop = 0, fault = null; const restart = () => { cancelAnimationFrame(loop); loop = requestAnimationFrame(flat); };
 function flat(t) {
-  if (!xrS) requestAnimationFrame(flat); if (xrS) return; const dt = step(t); frame++; G.xr = false; const cv = $('c'), w = Math.round(innerWidth * Math.min(devicePixelRatio, 2)), h = Math.round(innerHeight * Math.min(devicePixelRatio, 2)); if (cv.width !== w || cv.height !== h) cv.width = w, cv.height = h;
+  if (xrS) return; loop = requestAnimationFrame(flat); $('menu').hidden = G.state === 'menu'; if (G.state !== 'menu' && !QUEST) tell(''); const dt = step(t); frame++; G.xr = false; const cv = $('c'), w = Math.round(innerWidth * Math.min(devicePixelRatio, 2)), h = Math.round(innerHeight * Math.min(devicePixelRatio, 2)); if (cv.width !== w || cv.height !== h) cv.width = w, cv.height = h;
   G.tick(dt, null); G.cabin(dt, null); screens(); const { M, R } = G, c = G.me.car; drawHUD(G.hud, G); hudT = R.canvasTex(G.hud.cv, hudT); render(dt);
 }
 const TOUR = [[[2045, 5.5, 2.2], [40, 0, 6]], [[868, -5, 1.4], [980, 0, 26]], [[1500, 6, 6], [1640, -30, 30]], [[455, -4, 1.0], [520, 2, 9]], [[1180, 4.5, 1.4], [1262, 0, 16]], [[150, -5, 1.2], [215, 0, 6]], [[1700, 5, 2.5], [1610, -90, 34]]];
@@ -141,12 +158,31 @@ function render(dt) {
 }
 function glassLow(v) { glass(v); }
 
-async function enter() { if (xrS) return xrS.end(); G.snd.start(); const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local'], optionalFeatures: ['local-floor'] }); xrS = s; await gl.makeXRCompatible(); const L = new XRWebGLLayer(s, gl, { antialias: false, depth: false, stencil: false, alpha: false, framebufferScaleFactor: .9 }); if ('fixedFoveation' in L) L.fixedFoveation = .35; s.updateRenderState({ baseLayer: L, depthNear: .05, depthFar: 2500 }); ref = await s.requestReferenceSpace('local'); ref.addEventListener?.('reset', () => G.wantCentre = true); base = null; last = 0; const fr = s.supportedFrameRates; if (fr && s.updateTargetFrameRate) { rate = [...fr].filter(v => v <= 90).sort((a, b) => b - a)[0] || 0; low = [...fr].filter(v => v >= 71 && v < rate).sort((a, b) => a - b)[0] || 0; slow = 0; if (rate) s.updateTargetFrameRate(rate).catch(() => {}); }
-  document.body.classList.add('in'); s.addEventListener('end', () => { xrS = null; last = 0; gl.bindFramebuffer(gl.FRAMEBUFFER, null); document.body.classList.remove('in'); requestAnimationFrame(flat); }); s.addEventListener('visibilitychange', () => { last = 0; if (s.visibilityState !== 'visible') G.snd.cx?.suspend(); else G.snd.cx?.resume(); }); s.requestAnimationFrame(xrFrame); }
+const tell = t => { const n = $('note'); n.textContent = t || ''; n.hidden = !t; };
+let opening = false;
+async function enter() {
+  if (xrS) return xrS.end(); if (opening) return; opening = true; let s = null;
+  try {
+    if (!navigator.xr) throw Error(await check());
+    // Ask first and do everything else after: the browser only honours the request while the press is fresh.
+    const asked = navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }); tell('Starting VR. If the headset asks for permission, choose Allow.'); G.snd.start().catch(console.error);
+    s = await asked; s.addEventListener('end', () => leave(s)); await gl.makeXRCompatible(); if (gl.isContextLost()) throw Error('the graphics were reset');
+    let L; try { L = new XRWebGLLayer(s, gl, { antialias: false, depth: false, stencil: false, alpha: false, framebufferScaleFactor: .9 }); } catch (e) { console.warn(e); L = new XRWebGLLayer(s, gl); }
+    try { if ('fixedFoveation' in L) L.fixedFoveation = .35; } catch {}
+    s.updateRenderState({ baseLayer: L, depthNear: .05, depthFar: 2500 }); ref = await s.requestReferenceSpace('local'); ref.addEventListener?.('reset', () => G.wantCentre = true); base = null; last = 0; rate = low = slow = 0;
+    const fr = s.supportedFrameRates; if (fr && s.updateTargetFrameRate) { rate = [...fr].filter(v => v <= 90).sort((a, b) => b - a)[0] || 0; low = [...fr].filter(v => v >= 71 && v < rate).sort((a, b) => a - b)[0] || 0; if (rate) s.updateTargetFrameRate(rate).catch(() => {}); }
+    s.addEventListener('visibilitychange', () => { last = 0; if (s.visibilityState !== 'visible') G.snd.cx?.suspend(); else G.snd.cx?.resume(); });
+    xrS = s; fault = null; G.xr = true; G.toMenu(); tell(''); document.body.classList.add('in'); s.requestAnimationFrame(xrFrame);
+  } catch (e) { console.error(e); if (s) await s.end().catch(() => {}); tell(navigator.xr ? why(e, !!s) : e.message); } finally { opening = false; }
+}
+function leave(s) { if (xrS !== s) return; xrS = null; last = 0; G.xr = G.noPads = false; G.toMenu(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); document.body.classList.remove('in'); if (fault) tell('VR stopped because of a fault in the game. ' + why(fault, true)); if (!q.has('hold')) restart(); }
 
 (async () => {
   try { await G.load(t => $('say').textContent = t); } catch (e) { $('say').textContent = 'COULD NOT START: ' + e.message; console.error(e); return; }
-  gl = G.R.gl; window.GAME = G; $('load').remove(); $('ui').hidden = false; const b = $('vr'), note = $('note'); const ok = await navigator.xr?.isSessionSupported?.('immersive-vr').catch(() => false); if (ok) { b.hidden = false; b.onclick = () => enter().catch(e => { note.textContent = 'VR would not start: ' + e.message; note.hidden = false; }); } else { note.hidden = false; note.textContent = 'Open this page in the Quest browser to play in VR.'; }
-  const go = () => G.snd.start(); addEventListener('pointerdown', go); addEventListener('keydown', go); let ty = 0; $('c').addEventListener('pointerup', e => { if (G.state !== 'menu' || xrS) return; const r = $('c').getBoundingClientRect(), a = r.width / r.height, A = 4 / 3, H = a > A ? r.height : r.width / A, y = ((e.clientY - r.top - r.height / 2) / H * 1.03 + .5) * 240, m = G.menu, n = m.items().length, st = m.table ? 158 : 122, top = Math.max(0, Math.min(m.sel - 4, n - 9)), i = Math.floor((y - st + 3) / 13) + top; if (i >= 0 && i < n) { m.sel = i; G.menuInput({ ok: 1 }); } });
-  $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); document.addEventListener('visibilitychange', () => { last = 0; if (document.hidden) G.snd.cx?.suspend(); else G.snd.cx?.resume(); }); window.STEP = { flat: dt => { frame++; G.tick(dt, null); G.cabin(dt, null); screens(); drawHUD(G.hud, G); hudT = G.R.canvasTex(G.hud.cv, hudT); }, render, enter }; if (!q.has('hold')) requestAnimationFrame(flat); window.READY = true;
+  gl = G.R.gl; window.GAME = G; $('load').remove(); $('ui').hidden = false; gl.canvas.addEventListener('webglcontextlost', () => tell('The headset reset the graphics. Reload this page to carry on.'));
+  // On a Quest the door to VR is always there, even if the browser is unsure: trying it is how we find out why.
+  if (QUEST) $('full').textContent = 'Flat full screen'; $('vr').onclick = enter; $('menu').onclick = () => G.toMenu(); const door = async first => { const bad = await check(), show = !bad || QUEST; if (xrS) return; $('vr').hidden = !show; $('send').hidden = show; $('send').href = SEND; if (show !== !!G.vrDoor) { G.vrDoor = show ? enter : null; if (G.menu.id === 'main') G.menuMain(); } if (bad && (first || QUEST)) tell(bad); else if (!opening) tell(''); };
+  if (QUEST) G.input.device = 'ray'; door(true); navigator.xr?.addEventListener?.('devicechange', () => door(false));
+  const go = () => G.snd.start(); addEventListener('pointerdown', go); addEventListener('keydown', go); let ty = 0; $('c').addEventListener('pointerup', e => { if (G.state !== 'menu' || xrS) return; const r = $('c').getBoundingClientRect(), a = r.width / r.height, A = 4 / 3, H = a > A ? r.height : r.width / A, y = ((e.clientY - r.top - r.height / 2) / H * 1.03 + .5) * 240, m = G.menu, n = m.items().length, st = m.lines ? 196 : m.table ? 158 : 122, top = Math.max(0, Math.min(m.sel - 4, n - 9)), i = Math.floor((y - st + 3) / 13) + top; if (i >= 0 && i < n) { m.sel = i; G.menuInput({ ok: 1 }); } });
+  $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); document.addEventListener('visibilitychange', () => { last = 0; if (document.hidden) G.snd.cx?.suspend(); else G.snd.cx?.resume(); }); window.STEP = { flat: dt => { frame++; G.tick(dt, null); G.cabin(dt, null); screens(); drawHUD(G.hud, G); hudT = G.R.canvasTex(G.hud.cv, hudT); }, render, enter }; if (!q.has('hold')) restart(); window.READY = true;
 })();

@@ -14,15 +14,17 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #ui[hidden],[hidden]{display:none!important}
 #ui>*{pointer-events:auto}
 button{font:bold 18px "Courier New",monospace;color:#fff4d8;background:#a83430;border:0;padding:12px 20px;min-height:44px;cursor:pointer;box-shadow:4px 4px 0 #140c18}
-button:hover{background:#c8443a}button:focus-visible{outline:3px solid #ffc84c}
-#full{background:#302848;font-size:15px}#note{font-size:14px;color:#b8a8b0;margin:0}
+#send{font:bold 20px "Courier New",monospace;color:#fff4d8;background:#a83430;padding:14px 22px;text-decoration:none;box-shadow:4px 4px 0 #140c18}#send:focus-visible{outline:3px solid #ffc84c}
+button:hover,#send:hover{background:#c8443a}button:focus-visible{outline:3px solid #ffc84c}
+#vr{font-size:26px;padding:18px 34px}#full,#menu{background:#302848;font-size:15px}
+#note{position:fixed;left:50%;top:14px;transform:translateX(-50%);box-sizing:border-box;width:min(680px,94vw);font-size:17px;color:#fff4d8;background:#1a1430;border:2px solid #ff7848;padding:12px 16px;margin:0;pointer-events:none}
 .in #ui{display:none}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="load"><b>DEAD AIR</b><span id="say">TUNING IN</span></div>
-<div id="ui" hidden><button id="vr" hidden>Enter VR</button><button id="full">Full screen</button><p id="note" hidden></p></div>
+<div id="ui" hidden><button id="vr" hidden>Enter VR</button><a id="send" target="_blank" rel="noopener" hidden>Send to my Quest</a><button id="menu" hidden>Menu</button><button id="full">Full screen</button><p id="note" role="status" hidden></p></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

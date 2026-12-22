@@ -1,6 +1,6 @@
 # Dead Air Grand Prix
 
-A PlayStation 1 style racing game for Quest headsets, with simulated driving and one long, strange circuit. It runs in the browser: open the page on a Quest and press **Enter VR**, or play it on a normal screen.
+A PlayStation 1 style racing game for Quest headsets, with simulated driving and one long, strange circuit. It runs in the browser: open the page in the Quest's own Browser app and press **Enter VR**, or play it on a normal screen. A computer's browser shown on a virtual display inside the headset can't do VR or see the Quest controllers. The controls are also shown in the game, before your first start and under CONTROLS.
 
 ## Controls
 
@@ -15,6 +15,8 @@ A PlayStation 1 style racing game for Quest headsets, with simulated driving and
 | Sit where you are now | Press right stick | - | - |
 | Picture size | Press left stick | X | - |
 | Camera | - | C | Y |
+
+On the flat page in the Quest Browser, or with a mouse: hold the trigger or button to drive, aim left or right to steer, aim low to brake.
 
 Hold the brake when stopped to reverse (automatic gears).
 
