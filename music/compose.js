@@ -298,7 +298,7 @@ const thought = () => record({ bpm: 166, bars: PARTS[7], seed: 71, room: .36, fe
 // too fast to follow it fades, and a slower one is already coming up underneath, so it speeds up and
 // climbs for ever. At the horizon time stretches until nothing moves. What comes after is the same
 // tune turned upside down, and then, on the next morning, the right way up again. RISE is where each place on the road begins, in seconds.
-const RISE = [0, 22, 39, 76, 91, 118, 152];
+const RISE = [0, 21, 38, 74, 88, 115, 149];
 const singularity = () => {
   const [, A, B, C, D, M, END] = RISE, R = rng(94), r0 = 1.4, twice = 10, LN = Math.LN2, pick = a => a[Math.floor(R() * a.length)], plan = Array.from({ length: END }, () => []);
   const at = (T, fn) => { const k = Math.floor(T); if (T >= 0 && k < END) plan[k].push([T - k, fn]); };
