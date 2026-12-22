@@ -1,0 +1,108 @@
+// Every surface in the game is painted here: 64x64 texels, each reduced to a
+// 16-colour palette, the way a PS1 texture page with a 4-bit CLUT was.
+// Alpha is a code, not opacity: 0 = hole, 128 = lit by the world, 255 = glows.
+import { clamp, lerp, rng, TAU } from './math.js';
+export const S = 64;
+const hex = h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+const mix = (a, b, t) => { t = clamp(t, 0, 1); return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]; };
+// Tileable value noise; px,py = cells across the tile.
+function noiser(seed) {
+  const R = rng(seed), P = Array.from({ length: 4096 }, R);
+  const n = (x, y, w, h) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const q = (a, b) => P[((((a % w) + w) % w) * 57 + (((b % h) + h) % h) * 131 + w * 17) & 4095]; return lerp(lerp(q(i, j), q(i + 1, j), u), lerp(q(i, j + 1), q(i + 1, j + 1), u), v); };
+  return (x, y, w, h = w, o = 3) => { let s = 0, a = .55, t = 0; for (let k = 0; k < o; k++) { s += a * n(x / S * w, y / S * h, w, h); t += a; a *= .55; w *= 2; h *= 2; } return s / t; };
+}
+const defs = {}; export const TEX = {}; const order = [];
+const def = (name, pal, fn) => { TEX[name] = order.length; order.push(name); defs[name] = { pal, fn }; };
+const ramp = (cols, t) => { const c = cols.map(hex); if (c.length < 2) return c[0]; t = clamp(t, 0, .9999) * (c.length - 1); const i = Math.floor(t); return mix(c[i], c[i + 1], t - i); };
+const box = (x, y, a, b, c, d) => x >= a && x < c && y >= b && y < d;
+const HOLE = [0, 0, 0, 0];
+
+def('plain', 0, () => [128, 128, 128]);
+def('road', 0, (x, y, n, r) => { const v = n(x, y, 16, 4) * .5 + r() * .3 + .12 * Math.sin(x / S * TAU * 2 + .6), crack = Math.abs(n(x, y, 4, 4, 2) - .5) < .009; return crack ? hex('4a4852') : ramp(['4a4852', '5c5a62', '6c6970', '807c80'], v); });
+def('edge', 0, (x, y, n, r) => { const w = x > 6 && x < 13 && r() > .16 + .5 * (n(x, y, 4, 8) > .66); return w ? ramp(['a8a49a', 'dedac8'], r()) : ramp(['403e48', '555259', '66626a'], n(x, y, 12, 6) * .7 + r() * .3); });
+def('kerb', 0, (x, y, n, r) => { const a = y < 32; return ramp(a ? ['7a1c20', 'b8322c', 'd24a3a'] : ['a09a8c', 'd8d0bc', 'eee6d0'], n(x, y, 8) * .8 + r() * .25 - (y % 32 < 2 ? .5 : 0)); });
+def('sand', 0, (x, y, n, r) => { const w = Math.sin((y + 9 * n(x, y, 3, 3, 2)) / S * TAU * 7) * .22; return r() > .992 ? hex('e8d8c0') : ramp(['6e5a52', '8c7464', 'a68c74', 'c2a98a'], .5 + w + (n(x, y, 6) - .5) * .7); });
+def('grass', 0, (x, y, n, r) => ramp(['2c3a2a', '40542e', '5a7038', '7c8c48'], n(x, y, 5, 5) * .55 + n(x, y, 28, 9, 1) * .35 + r() * .16));
+def('rock', 0, (x, y, n, r) => { const c = Math.abs(n(x, y, 5, 3) - .5); return ramp(['3e3a40', '5c565a', '7c7470', '9a9084'], n(x, y, 4) * .8 + r() * .14 + .08 - (c < .025 ? .4 : 0)); });
+def('skin', 0, (x, y, n, r) => { const c = Math.abs(n(x, y, 3, 4) - .5), st = n(x, y, 14, 2); return ramp(['564c50', '7a6c68', '9a8a7e', 'b8a690', 'cdbd9f'], n(x, y, 5) * .5 + st * .4 + r() * .1 - (c < .014 ? .35 : 0)); });
+def('barrier', 0, (x, y, n, r) => { const v = n(x, y, 6) * .5 + r() * .2; if (y > 58) return ramp(['26242c', '3a363e'], v); if (y > 24 && y < 38) return ramp((x + y) % 32 < 16 ? ['8c2a24', 'c24434'] : ['b8ae98', 'e2d8c0'], v + .2); return ramp(['6a666a', '8a8684', 'a8a298'], v + .25 - (y < 3 ? -.4 : 0)); });
+def('rail', 0, (x, y, n, r) => { if (y > 34 && !(x % 32 < 4)) return HOLE; if (y > 34) return hex('4a4448'); const b = Math.abs(((y / 34) * 2) % 1 - .5) * 2; return ramp(['4c4c58', '8088a0', 'c4ccd8'], b * .8 + r() * .2); });
+def('leaf', 0, (x, y, n, r) => { const dx = (x - 32) / 31, dy = (y - 31) / 31, d = Math.hypot(dx, dy) + (n(x, y, 7) - .5) * .85; if (d > .82 || n(x, y, 13, 13, 1) > .8) return HOLE; return ramp(['1c2a26', '2c4434', '48643c', '788a4c'], n(x, y, 10) * .7 - dy * .35 + r() * .2); });
+def('bark', 0, (x, y, n, r) => ramp(['2a2226', '44363a', '64504a'], n(x, y, 12, 2) * .85 + r() * .2));
+def('tower', 0, (x, y, n, r) => { const cx = x % 16, cy = y % 16; if (box(cx, cy, 5, 4, 11, 13)) { const id = (x >> 4) + (y >> 4) * 4; if ([2, 7, 9, 12].includes(id)) return [...ramp(['ff9a3c', 'ffd278', 'fff0b8'], (13 - cy) / 9 + r() * .15), 255]; return ramp(['1a1c2c', '2c3044'], cy / 16); } if (box(cx, cy, 4, 3, 12, 14)) return hex('3c3844'); return ramp(['5a5260', '766c74', '928684'], n(x, y, 8) * .8 + r() * .16 - (cy === 0 ? .4 : 0)); });
+def('block', 0, (x, y, n, r) => { const row = y >> 4, bx = (x + (row & 1) * 16) % 32; return y % 16 === 0 || bx === 0 ? hex('48424c') : ramp(['686068', '867c7c', 'a49888'], n(x, y, 7) * .75 + r() * .15 + (y % 16 === 1 ? .2 : 0)); });
+def('door', 0, (x, y, n, r) => { if (x < 5 || x > 58 || y < 5) return ramp(['48383c', '6c5450'], n(x, y, 3, 14)); const px = (x - 5) % 27, py = (y - 5) % 29, e = px < 5 || py < 5 || px > 22 || py > 24; const v = n(x, y, 10, 2) * .6 + (px === 5 || py === 5 ? -.3 : 0) + (px === 22 || py === 24 ? .4 : 0); if (Math.hypot(x - 53, y - 36) < 2.6) return hex('f0c860'); return ramp(['54201e', '8c3428', 'b85038'], v + (e ? .3 : .12)); });
+def('doorlit', 0, (x, y, n, r) => { if (x < 3 || x > 60 || y < 3) return hex('6c5450'); const d = Math.hypot((x - 32) / 34, (y - 44) / 46); return [...ramp(['fff4c8', 'ffd070', 'f08838', 'a83c30'], d + r() * .1), 255]; });
+def('bars', 0, (x, y, n, r) => { const c = ['c8c8c8', 'c8c020', '20c0c0', '20b830', 'c030c0', 'c02828', '2830c0', '101018'][x >> 3]; if (y < 42) return [...hex(c), 255]; if (y < 48) return [...hex(['2830c0', '101018', 'c030c0', '101018', '20c0c0', '101018', 'c8c8c8', '101018'][x >> 3]), 255]; return [...hex(x < 20 ? 'f0f0f0' : x < 40 ? '302060' : '101018'), 255]; });
+def('static', 0, (x, y, n, r) => { const v = r() * .8 + .25 * Math.sin(y * .4); return [...ramp(['10141c', '58687c', 'c8d8e0'], v), 255]; });
+def('hull', 0, (x, y, n, r) => { const rust = n(x, y, 4, 7), st = n(x, y, 18, 2); if (y % 21 === 0) return hex('241c22'); if (y % 21 === 2 && x % 8 === 3) return hex('b08868'); return rust + st * .3 > .72 ? ramp(['4c2820', '84442c', 'b46a3c'], st) : ramp(['28343c', '3c5054', '587068'], n(x, y, 8) + r() * .1 - .1); });
+def('steps', 0, (x, y, n, r) => { const s = y % 8; return ramp(['3c3642', '665c66', '94868a', 'c0ae9c'], (s < 3 ? .85 : .3 - s * .02) + (n(x, y, 8) - .5) * .4 + r() * .08); });
+def('water', 0, (x, y, n, r) => { const v = n(x, y, 4, 9), g = Math.abs(v - .5) < .025; return g ? hex('b8c8d0') : ramp(['4c5c74', '64788c', '8094a4'], v + r() * .08); });
+def('cloud', 0, (x, y, n, r) => { const v = n(x, y, 4, 6) - Math.abs(y - 36) / 46 - (y > 52 ? .3 : 0); return v < .24 ? HOLE : ramp(['787080', 'a49aa4', 'd8ccc8', 'fff4e4'], (v - .2) * 2.2 + (32 - y) / 90); });
+def('watcher', 0, (x, y, n, r) => { // a quiet figure with a television for a head
+  if (box(x, y, 19, 2, 45, 22)) { if (box(x, y, 22, 5, 42, 19)) { const e = Math.hypot(x - 32, (y - 12) * 1.4); return [...(e < 2.2 ? hex('102030') : e < 5 ? hex('f4fcff') : ramp(['406878', '78a8b0', 'b8e0dc'], .6 - e / 26 + (y % 2) * .25)), 255]; } return hex(y < 4 ? '6c5848' : '443630'); }
+  if (box(x, y, 29, 22, 35, 25)) return hex('9c8878'); const w = y < 30 ? 8 + (y - 24) : y < 46 ? 13 : 9; if (Math.abs(x - 32) > w || (y > 47 && Math.abs(x - 32) < 1.5)) return HOLE;
+  if (Math.abs(x - 32) < 1.6 && y < 40) return hex(y < 38 ? 'a83430' : '2c2430'); if (Math.abs(x - 32) < (38 - y) * .3) return hex('c4bcae'); return ramp(['16141c', '262230', '3c3644'], n(x, y, 7) * .8 + (x - 24) / 60); });
+def('moon', 0, (x, y, n, r) => { // the moon has almost a face
+  const dx = (x - 31.5) / 30, dy = (y - 31.5) / 30, d = Math.hypot(dx, dy); if (d > 1) return HOLE; let v = .72 - (n(x, y, 5) - .4) * .7 - d * d * .22; for (const [a, b, c, e] of [[-.34, -.16, .17, .08], [.34, -.16, .17, .08], [0, .42, .24, .05]]) v -= .42 * Math.exp(-(((dx - a) / c) ** 2 + ((dy - b) / e) ** 2)); v -= .12 * Math.exp(-(((dx - .05) / .05) ** 2 + ((dy - .1) / .2) ** 2)); return [...ramp(['6c6480', 'a89cac', 'e0d4c8', 'fffae4'], v + r() * .05), 255]; });
+def('girder', 0, (x, y, n, r) => { const a = x < 7 || x > 56, u = y % 32, z = Math.abs(x - 8 - u * 1.5) < 4 || Math.abs(56 - x - u * 1.5) < 4 || u < 4; return a || z ? ramp(['38303c', '5c505c', '8c7c80'], n(x, y, 10) * .8 + r() * .2) : HOLE; });
+def('paint', 0, (x, y, n, r) => { const h = Math.exp(-(((y - 15) / 5) ** 2)); return ramp(['484848', '7c7c7c', '9c9c9c', 'ffffff'], .55 - y / 130 + h * .5 + r() * .03); });
+def('glass', 0, (x, y, n) => { const s = Math.abs((x + y * .8) % 64 - 30) < 6 || Math.abs((x + y * .8) % 64 - 42) < 2; return ramp(['10141c', '242c3c', '50607c', '90a4b8'], (1 - y / 64) * .55 + (s ? .3 : 0)); });
+def('nose', 0, (x, y, n, r) => { if (box(x, y, 3, 14, 17, 27) || box(x, y, 47, 14, 61, 27)) { const c = x < 32 ? 10 : 54, d = Math.hypot(x - c, y - 20); return d < 6 ? [...ramp(['ffffff', 'fff0b8', 'd8b860'], d / 7), 255] : hex('2c2c34'); } if (box(x, y, 18, 38, 46, 54)) return y % 4 < 2 ? hex('101014') : hex('34343c'); if (box(x, y, 22, 29, 42, 35)) return hex('d8d4c8'); return ramp(['686868', '8c8c8c', 'b0b0b0'], .7 - y / 90); });
+def('tail', 0, (x, y, n, r) => { if (box(x, y, 3, 16, 61, 29)) { if (x > 22 && x < 42) return hex('28242c'); const d = Math.min(Math.hypot(x - 10, y - 22), Math.hypot(x - 54, y - 22)); return [...ramp(['ff9070', 'e02818', '80100c'], d / 9), 255]; } if (box(x, y, 23, 34, 41, 42)) return (x * 3 + y) % 7 < 3 ? hex('283048') : hex('e4dcc4'); if (y > 52) return hex('201c24'); return ramp(['606060', '888888', 'a4a4a4'], .7 - y / 90); });
+def('wheel', 0, (x, y, n) => { const dx = x - 31.5, dy = y - 31.5, d = Math.hypot(dx, dy); if (d > 31.5) return HOLE; if (d > 21) return ramp(['121216', '24242a'], n(x, y, 8)); const a = ((Math.atan2(dy, dx) / TAU * 5 + 5) % 1); if (d < 5) return hex('d4d0c4'); return Math.abs(a - .5) < .2 || d > 18.5 ? ramp(['7c7c88', 'c4c4cc', 'f0f0f0'], .6 - dy / 50) : hex('26262e'); });
+def('dash', 0, (x, y, n, r) => ramp(['1c1a22', '2a2830', '3a363e'], n(x, y, 20, 20, 1) * .6 + r() * .35 + (y < 3 ? .3 : 0)));
+def('leather', 0, (x, y, n, r) => (x % 16 === 7 && y % 4 < 2) ? hex('b85038') : ramp(['221e24', '38323a', '544a50'], n(x, y, 14) * .8 + r() * .1));
+def('glove', 0, (x, y, n, r) => (x % 22 < 2) ? hex('5c1c1c') : ramp(['8c2c28', 'b84434', 'd86848'], n(x, y, 10) * .7 + r() * .12 + .1));
+def('eye', 0, (x, y, n, r) => { const d = Math.hypot(x - 32, y - 32); if (d < 7) return [...hex('0c0810'), 255]; if (d < 17) return [...ramp(['7c2410', 'e87828', 'ffe078'], n(x, y, 16) * .5 + (d - 7) / 16), 255]; if (d < 18.5) return [...hex('301010'), 255]; return [...ramp(['e8d8b8', 'c8a088', '8c5048'], (d - 18) / 34 + (Math.abs(n(x, y, 9) - .5) < .02 ? .4 : 0)), 255]; });
+def('whale', 0, (x, y, n, r) => { if (y > 40) return ramp(['a89ca4', 'd4c8c0'], (x % 8 < 2 ? 0 : .7) + r() * .2); const st = n(x, y, 22, 22, 1) > .82; return st ? [...hex('b8f0e4'), 255] : ramp(['2c3450', '445074', '647498'], n(x, y, 5) + r() * .1); });
+def('flesh', 0, (x, y, n, r) => { const rib = Math.sin(y / S * TAU * 2) * .35; return ramp(['2c1018', '5c2028', '8c3c38', 'b86850'], .45 + rib + (n(x, y, 6) - .5) * .7 + r() * .08); });
+def('glow', 0, (x, y) => { const d = Math.hypot(x - 31.5, y - 31.5) / 31.5; return [...ramp(['000000', '30281c', '907048', 'fff4d0'], Math.max(0, 1 - d) ** 1.4), 255]; });
+def('lampface', 0, (x, y, n, r) => [...ramp(['ffe8b0', 'fff8e0'], r()), 255]);
+def('checker', 0, (x, y, n, r) => ((x >> 3) + (y >> 3)) & 1 ? ramp(['c8c0b0', 'f0e8d8'], r()) : ramp(['18161c', '2c2830'], r()));
+def('chevron', 0, (x, y, n, r) => { const k = (x + Math.abs(y - 32)) % 32 < 15; return y < 3 || y > 60 ? hex('2c2830') : k ? [...hex('ffc83c'), 255] : hex('241c24'); });
+def('crowd', 0, (x, y, n, r) => { const cx = x % 8, cy = y % 12, R = rng((x >> 3) * 31 + Math.floor(y / 12) * 77 + 5), a = R(), b = R(); if (cy < 5 && cx > 0 && cx < 7) return cx > 1 && cx < 6 && cy > 0 && cy < 4 ? [...ramp(['406878', 'b8e0dc', 'ffffff'], a), 255] : hex('443630'); return ramp(['201c28', '5c3438', '38485c', '6c6050'], b); });
+def('flower', 0, (x, y, n, r) => { const R = rng((x >> 2) * 91 + (y >> 2) * 57), a = R(), d = Math.hypot(x % 4 - 1.5, y % 4 - 1.5); if (a > .72 && d < 1.7) return hex(a > .93 ? 'f8f0d0' : a > .84 ? 'd8485c' : 'e88c4c'); return ramp(['24322c', '38502f', '50683c'], n(x, y, 9) * .8 + r() * .2); });
+def('sign', 0, () => [20, 18, 26, 255]);     // lettering is stamped on afterwards
+def('sign2', 0, () => [150, 44, 38, 255]);
+def('gauge', 0, () => [16, 14, 20, 255]);
+def('stars', 0, (x, y, n, r) => [0, 0, 0, 255]);
+def('lattice', 0, (x, y, n, r) => (x % 16 < 3 || y % 16 < 3) ? ramp(['3c3440', '6c5c60'], n(x, y, 9)) : HOLE);
+def('bone', 0, (x, y, n, r) => ramp(['7c6c68', 'ac9c88', 'd8ccb0', 'f0e8cc'], n(x, y, 3, 12) * .8 + r() * .14 + .05));
+def('house', 0, (x, y, n, r) => { if (box(x, y, 24, 34, 40, 64)) return box(x, y, 26, 36, 38, 64) ? hex('6c2c28') : hex('ece0c8'); for (const a of [6, 46]) if (box(x, y, a, 22, a + 12, 40)) return (x - a) % 6 === 0 || y === 31 ? hex('ece0c8') : [...ramp(['ffd878', 'ff9c48'], (y - 22) / 18), 255]; return ramp(['8c8494', 'b4a8a8', 'd4c8bc'], (y % 6 ? .7 : .1) + (n(x, y, 6) - .5) * .5); });
+def('roof', 0, (x, y, n, r) => ramp(['3c2430', '6c343c', '94504c'], ((x + (y >> 3 & 1) * 4) % 8 ? .6 : 0) + (y % 8 < 2 ? -.3 : 0) + n(x, y, 8) * .4));
+
+// 5x7 column font, ASCII 32..90.
+const F = '0000000000 00005F0000 0007000700 147F147F14 242A7F2A12 2313086462 3649562050 0008070300 001C224100 0041221C00 2A1C7F1C2A 08083E0808 0080703000 0808080808 0000606000 2010080402 3E5149453E 00427F4000 7249494946 2141494D33 1814127F10 2745454539 3C4A494931 4121110907 3649494936 464949291E 0000140000 0040340000 0008142241 1414141414 0041221408 0201590906 3E415D594E 7C1211127C 7F49494936 3E41414122 7F4141413E 7F49494941 7F09090901 3E41415173 7F0808087F 00417F4100 2040413F01 7F08142241 7F40404040 7F021C027F 7F0408107F 3E4141413E 7F09090906 3E4151215E 7F09192946 2649494932 03017F0103 3F4040403F 1F2040201F 3F4038403F 6314081463 0304780403 6159494D43'.split(' ');
+export function text(px, str, x, y, col, sc = 1) { // px(x, y, col)
+  for (const ch of String(str).toUpperCase()) {
+    const g = F[ch.charCodeAt(0) - 32]; if (g) for (let c = 0; c < 5; c++) { const b = parseInt(g.substr(c * 2, 2), 16); for (let r = 0; r < 7; r++) if (b >> r & 1) for (let i = 0; i < sc; i++) for (let j = 0; j < sc; j++) px(x + c * sc + i, y + r * sc + j, col); }
+    x += 6 * sc;
+  } return x;
+}
+export const textW = (s, sc = 1) => String(s).length * 6 * sc - sc;
+
+function quantise(img) { // median cut to 16 colours, alpha codes untouched
+  const px = []; for (let i = 0; i < img.length; i += 4) if (img[i + 3]) px.push([img[i], img[i + 1], img[i + 2], i]);
+  let boxes = [px];
+  while (boxes.length < 16) {
+    let bi = -1, bs = 0, bc = 0; boxes.forEach((b, i) => { if (b.length < 2) return; for (let c = 0; c < 3; c++) { let lo = 255, hi = 0; for (const p of b) { if (p[c] < lo) lo = p[c]; if (p[c] > hi) hi = p[c]; } const s = (hi - lo) * Math.sqrt(b.length); if (s > bs) bs = s, bi = i, bc = c; } });
+    if (bi < 0) break; const b = boxes[bi].sort((a, c) => a[bc] - c[bc]), m = b.length >> 1; boxes.splice(bi, 1, b.slice(0, m), b.slice(m));
+  }
+  for (const b of boxes) { const a = [0, 0, 0]; for (const p of b) for (let c = 0; c < 3; c++) a[c] += p[c] / b.length; for (const p of b) for (let c = 0; c < 3; c++) img[p[3] + c] = Math.round(a[c] / 8.226) * 8.226; }
+}
+export function paintAll() {
+  const out = new Uint8Array(S * S * 4 * order.length);
+  order.forEach((name, k) => {
+    const img = out.subarray(k * S * S * 4, (k + 1) * S * S * 4), n = noiser(k * 7 + 3), r = rng(k + 11);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const c = defs[name].fn(x, y, n, r), i = (y * S + x) * 4; img[i] = c[0]; img[i + 1] = c[1]; img[i + 2] = c[2]; img[i + 3] = c.length > 3 ? c[3] : 128; }
+    const px = (x, y, c) => { if (x >= 0 && y >= 0 && x < S && y < S) { const i = ((y | 0) * S + (x | 0)) * 4; [img[i], img[i + 1], img[i + 2]] = c; img[i + 3] = 255; } };
+    const mid = (s, y, c, sc = 1) => text(px, s, Math.round(32 - textW(s, sc) / 2), y, c, sc);
+    if (name === 'sign') { mid('PLEASE', 6, hex('f0e4c0'), 1); mid('STAND', 18, hex('ff7848'), 2); mid('BY', 36, hex('ff7848'), 2); for (let x = 4; x < 60; x++) px(x, 55, hex('60c0b8')); }
+    if (name === 'sign2') { mid('DEAD', 9, hex('ffe8b0'), 2); mid('AIR', 27, hex('ffe8b0'), 2); mid('CH.0', 48, hex('401014')); }
+    if (name === 'gauge') { for (let a = 0; a <= 40; a++) { const t = (.75 + a / 40 * 1.5) * Math.PI, big = a % 5 === 0; for (let q = big ? 21 : 25; q < 29; q++) px(32 + Math.cos(t) * q, 32 + Math.sin(t) * q, a > 35 ? hex('ff4830') : hex('f0e4c0')); } for (let d = 0; d < 9; d++) { const t = (.75 + d / 8 * 1.5) * Math.PI; text(px, d, Math.round(30 + Math.cos(t) * 15), Math.round(29 + Math.sin(t) * 15), d > 7 ? hex('ff6848') : hex('f0b860')); } mid('X1000', 46, hex('887c70')); }
+    if (name === 'stars') { const R = rng(4); for (let q = 0; q < 26; q++) { const v = 90 + R() * 165; px(R() * 64, R() * 64, [v, v * .95, v * (.8 + R() * .2)]); } }
+    quantise(img);
+  });
+  return { data: out, layers: order.length, names: order };
+}

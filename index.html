@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Dead Air Grand Prix</title>
+<meta name="claude:search" content="A PlayStation 1 style racing game for Quest VR headsets and ordinary screens. The player drives a simulated sports car round one circuit past stranded ships, an orchard of doors, a giant sleeping head, a hanging city and a sea viaduct. Low-poly, dithered, affine-textured, with a CRT look.">
+<style>
+html,body{margin:0;height:100%;background:#0c0812;color:#f4e8c8;overflow:hidden;touch-action:none;font:16px/1.4 "Courier New",monospace}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:14px}
+#load b{font-size:min(9vw,56px);letter-spacing:.02em;color:#ff7848;text-shadow:3px 3px 0 #5c1820}
+#ui{position:fixed;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:12px;justify-content:center;align-items:center;pointer-events:none}
+#ui[hidden],[hidden]{display:none!important}
+#ui>*{pointer-events:auto}
+button{font:bold 18px "Courier New",monospace;color:#fff4d8;background:#a83430;border:0;padding:12px 20px;min-height:44px;cursor:pointer;box-shadow:4px 4px 0 #140c18}
+button:hover{background:#c8443a}button:focus-visible{outline:3px solid #ffc84c}
+#full{background:#302848;font-size:15px}#note{font-size:14px;color:#b8a8b0;margin:0}
+.in #ui{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load"><b>DEAD AIR</b><span id="say">TUNING IN</span></div>
+<div id="ui" hidden><button id="vr" hidden>Enter VR</button><button id="full">Full screen</button><p id="note" hidden></p></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

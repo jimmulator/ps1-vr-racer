@@ -1,0 +1,3 @@
+import { buildTrack } from '../js/track.js'; import { World } from '../js/world.js';
+const T = buildTrack(); console.time('world'); const w = new World(T).build(); console.timeEnd('world'); console.log('tris', w.tris, 'chunks', w.chunks.size, 'eyes', w.eyes.map(e => e.map(v => v | 0).join()));
+const by = {}; for (const [k, c] of w.chunks) { const g = k.replace(/[-\d_]+.*/, ''); by[g] = (by[g] || 0) + (c.op.idx.length + c.cut.idx.length + c.add.idx.length) / 3; } console.log(by); let bad = 0; for (const c of w.chunks.values()) for (const k of ['op', 'cut', 'add']) for (let i = 0; i < c[k].n * 8; i++) if (i % 8 < 5 && !Number.isFinite(c[k].f[i])) bad++; console.log('NaN', bad); if (bad) process.exitCode = 1;
