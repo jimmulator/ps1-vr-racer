@@ -153,7 +153,7 @@ export class Nobody extends Realm {
   // Bulbs that sink and come back, and headlights that cannot be relied on.
   mood(o, t, i) { const n = this.now || 0, z = this.T.zone[i]; o.head = z === 2 ? .5 : 1; if (z === 1) { const f = .55 + .45 * Math.sin(n * 1.3 + Math.sin(n * .7) * 2); o.lamp = o.lamp.map(v => v * (.35 + .65 * f)); o.amb = o.amb.map(v => v * (.6 + .4 * f)); } for (const [a, l] of this.keep.dark) if (i >= a - 1 && i < a + l + 2 && this.car) { const k = 1 - smooth(a - 1, a + 1, i) * (1 - smooth(a + l, a + l + 2, i)) * .94; o.head *= k; for (const c of ['amb', 'gnd', 'lamp', 'sunC']) o[c] = o[c].map(v => v * k); } return o; }
   // The dashboard set picks something up now and then.
-  tv(s) { const K = this.keep, i = this.i || 0, say = l => { s.clear('#080406'); l.forEach((v, k) => s.t(v, s.w / 2, 60 - l.length * 11 + k * 22, '#c83020', 2, 1)); return true; }; if (this.lunge && this.now - this.lunge < 1) return say(['HELLO']); for (const [a, b, ...l] of K.tv) if (i > a && i < b) return say(l); return false; }
+  dashTV(s) { const K = this.keep, i = this.i || 0, say = l => { s.clear('#080406'); l.forEach((v, k) => s.t(v, s.w / 2, 60 - l.length * 11 + k * 22, '#c83020', 2, 1)); return true; }; if (this.lunge && this.now - this.lunge < 1) return say(['HELLO']); for (const [a, b, ...l] of K.tv) if (i > a && i < b) return say(l); return false; }
   // The rows along the last stretch are not there the first time you pass.
   later(k) { return k[0] === 'z'; }
   chunksFor(n) { const c = super.chunksFor(n); return this.past ? (this.all?.[0] === c ? this.all : this.all = [c, [...c, ...this.late]])[1] : c; }

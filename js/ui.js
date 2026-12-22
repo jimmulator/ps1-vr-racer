@@ -31,7 +31,7 @@ function menu(s, G, tv) {
 }
 export function drawTV(s, G) {
   if (G.state === 'menu') return menu(s, G, true);
-  if (G.state === 'race' && G.W.tv?.(s)) return;
+  if (G.state === 'race' && G.W.dashTV?.(s)) return;
   const c = G.me.car, w = s.w; s.clear(c.rpm > 7300 && G.time * 12 % 1 > .5 ? '#5c1820' : '#141026'); s.rect(0, 0, w, 11, '#a83430');
   s.t(G.mode === 'race' ? `LAP ${Math.max(1, Math.min(G.laps, G.me.lap))}/${G.laps}` : 'TIME TRIAL', 4, 2, '#fff4d8'); if (G.mode === 'race') s.t(ORD[G.place - 1], w - 4, 2, GOLD, 1, 2);
   s.t(spd(G, c), 92, 18, INK, 5, 2); s.t(G.opt.units ? 'MPH' : 'KM/H', 66, 58, DIM); s.t(gear(c), 100, 18, c.rpm > 7000 ? HOT : GOLD, 5); map(s, G.T, G, 116, 54, 38);
