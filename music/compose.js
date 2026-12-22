@@ -60,6 +60,7 @@ const MAKE = {
   drip: () => sample(.16, t => Math.sin(TAU * (420 * t + 4200 * t * t)) * Math.sin(Math.PI * Math.min(1, t / .16)) * Math.exp(-t * 14)),
   tooth: () => sample(.035, (t, R) => (Math.sin(TAU * 1150 * t) + .7 * Math.sin(TAU * 2890 * t) + (R() - .5)) * Math.exp(-t * 170) * .6),
   phone: () => sample(1.1, t => { const s = 11 * t % 1, e = Math.exp(-s * 2.2) * Math.min(1, (1.1 - t) * 12); return ((11 * t & 1) ? Math.sin(TAU * hz(93) * t) + .5 * Math.sin(TAU * hz(93) * 2.7 * t) : Math.sin(TAU * hz(89) * t) + .5 * Math.sin(TAU * hz(89) * 2.7 * t)) * e * .4; }),
+  blip: () => sample(3, t => Math.sin(TAU * hz(60) * t) > .2 ? .6 : -.4),
   dial: () => sample(2, t => Math.sin(TAU * 349 * t) * .4 + Math.sin(TAU * 440 * t) * .4),
 };
 const shelf = new Map(), get = k => { if (!shelf.has(k)) { const d = MAKE[k](); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); const b = new AudioBuffer({ length: d.length, numberOfChannels: 1, sampleRate: SR }), o = b.getChannelData(0); for (let i = 0; i < d.length; i++) o[i] = Math.round(d[i] / m * 500) / 500; shelf.set(k, b); } return shelf.get(k); };
@@ -231,4 +232,65 @@ const said = () => record({ bpm: 150, bars: 80, seed: 68, echo: 1.5, feed: .45, 
   }
 });
 
-export const SONGS = { sea: deadAir, hotel, snow, garden, carnival, said };
+// 6. An AI has a thought, and the thought is this game. The right answer is the bell tune of the
+// first circuit. At the start nearly every note is a guess; each time round more of them are right,
+// the way a model grows surer of its next word. Then every possibility sounds at once and collapses
+// to a cursor; the song is put together from bare beeps and flat drums; it breaks, it crashes, it is
+// silent; and then it is running, and it is the song you know. PARTS is where each place on the road
+// begins, in bars.
+const PARTS = [0, 11, 26, 42, 53, 68, 71, 97];
+const thought = () => record({ bpm: 166, bars: PARTS[7], seed: 71, room: .36, feed: .46, kit: ['kick', 'snare', 'rim', 'hat', 'open', 'ride', 'tick', 'tooth', 'noise', 'blip', 'phone', 'toy', 'pipe', 'box', 'vibes', 'glass', 'keys', 'harp', 'bass', 'ooh', 'aah', 'strings', 'saw'] }, (d, k, t) => {
+  const { b, R, hit } = d, st = b / 4, part = PARTS.filter(s => k >= s).length - 1, p = k - PARTS[part], bars = PARTS[part + 1] - PARTS[part], u = p / bars, left = bars - p, pick = a => a[Math.floor(R() * a.length)];
+  const [root, ...ch] = [[48, 63, 67, 70, 74], [44, 60, 63, 67, 72], [41, 60, 63, 68, 72], [43, 58, 62, 65, 69]][(p >> 1) & 3], low = root - 12, BELL = [79, 74, 75, 82, 79, 70, 74, 67], ANY = [60, 62, 63, 65, 67, 69, 70, 72, 74, 75, 77, 79, 81, 82, 84];
+  // Eight places in the bar. The tune lives on four of them; a guess can land anywhere.
+  const say = (sure, inst, g, o = {}) => { for (let i = 0; i < 8; i++) { const q = i >> 1, right = i % 2 === q % 2 ? BELL[(p * 3 + q * 5) % 8] : 0, sureNow = R() < sure, n = sureNow ? right : R() < .55 ? pick(ANY) : 0, v = typeof inst === 'string' ? inst : pick(inst); if (n) hit(v, t + i * b / 2, g * (v === 'blip' ? .5 : 1), { n, pan: sureNow ? -.1 : R() * 1.8 - .9, dl: .3, rv: .35, ...(v === 'blip' ? { d: b * .4, re: .1, lp: 2500 } : {}), ...o }); } };
+  const type = n => { let q = R() * b; for (let i = 0; i < n; i++) { hit('tick', t + q, .1 + R() * .05, { n: 50 + R() * 8, pan: .25, rv: .15 }); q += b * (.14 + R() * .22); } };
+  const cursor = g => { for (const q of [0, 2]) hit('blip', t + q * b, g, { n: 60, d: b * .5, re: .02, lp: 1500, rv: .3 }); };
+  const bass = (g, o = {}) => { for (const [q, l, n] of [[0, 1.4, 0], [1.75, .7, 0], [2.5, 1.2, p & 1 ? 7 : 0]]) hit('bass', t + q * b, g, { n: low + n, d: l * b, re: .1, ...o }); };
+  if (part === 0) {
+    // The request: somebody types, and the words come apart.
+    if (p < 4) type(8), type(6); if (!(p & 1)) d.pad('ooh', t, b * 9.5, ch, .06, { lp: 1200 }); if (p > 0) say(u * .3, ['box', 'keys', 'harp', 'blip', 'vibes'], .3);
+    for (let i = 0; i < 16; i++) if (R() < .1 + u * .25) hit('tick', t + i * st, .1, { n: 55 + R() * 20, pan: R() * 2 - 1, rv: .2 });
+    if (u > .4 && !(p & 1)) hit('bass', t, .42, { n: low, d: b * 6, re: 1 }); if (u > .55) d.beat(t, st, 'K.....k.........', .75); if (left === 1) d.beat(t + 2 * b, st, 's.s.sSsS', .6);
+  } else if (part === 1) {
+    // Attention: every note reaches across for another, in threes, fours, fives and sevens.
+    if (!(p & 1)) d.pad('strings', t, b * 9.5, ch, .06, { lp: 700, cut2: 2200 }); say(.3 + u * .2, 'keys', .2);
+    for (const [m, inst, oct, pan] of [[3, 'glass', 12, -.8], [5, 'harp', 12, .8], [u > .5 ? 7 : 4, 'vibes', 0, 0]]) for (let i = 0; i < m; i++) { const at = t + i * 4 * b / m; hit(inst, at, .14, { n: pick(ch) + oct, pan, dl: .2, rv: .4 }); hit(inst, at + b / 3, .09, { n: pick(ch) + oct + 12, pan: -pan, rv: .5 }); }
+    if (R() < .5) d.bend('ooh', t + R() * 2 * b, b * 2, pick(ch), pick(ch) + 12, .05, { pan: R() * 1.6 - .8, rv: .6 });
+    bass(.44); d.beat(t, st, ['K.....k.R...k...', 'K..k....R.....k.'][p & 1], .85); d.beat(t, st, 'h.hhh.hhh.hhh.h.', .7); if (left === 1) d.beat(t + 2 * b, st, 's.sSsSSS', .6);
+  } else if (part === 2) {
+    // Deeper: the same two bars again and again, a little surer every time.
+    const lap = (p >> 1) / Math.max(1, (bars >> 1) - 1); if (!(p & 1)) d.pad('strings', t, b * 9, ch, .055, { lp: 400 + lap * 1700, cut2: 700 + lap * 2700 });
+    say(.45 + lap * .5, 'saw', .16, { d: b * .42, re: .06, lp: 700 + lap * 2400, pan: 0, off: .5 }); say(.45 + lap * .5, 'vibes', .22);
+    for (let i = 0; i < 16; i++) hit('blip', t + i * st, .045 + (i % 4 ? 0 : .03), { n: ch[(i * 3) % 4] + 12, d: st * .8, re: .02, lp: 1200 + lap * 2100, pan: i & 1 ? .6 : -.6, dl: .15 });
+    bass(.4); d.beat(t, st, ['K...S..s..K.S...', 'K.k.S..s.sK.S..s'][p & 1], .8); d.beat(t, st, lap < .5 ? 'h.h.h.h.h.h.h.h.' : 'h.hhh.hhh.hhh.oh', .75); if (p & 1) hit('ooh', t + 3 * b, .05 + lap * .04, { n: 74, d: b * 1.1, at: b * .8, re: .1, loop: 1, rv: .8 });
+  } else if (part === 3) {
+    // Maybe: every next word there could be, hanging in the air together, then falling onto one.
+    if (!(p & 1)) { d.pad('aah', t, b * Math.min(10, left * 4), ch.map(n => n + 12), .065 + u * .05, { lp: 1000, cut2: 3000 }); hit('bass', t, .28, { n: low, d: b * 7, re: 1 }); }
+    for (let i = 0; i < 10 + u * 18; i++) { const x = R() + R() + R() - 1.5; hit(pick(['glass', 'box', 'harp', 'vibes']), t + R() * 4 * b, .17 * Math.exp(-x * x * 2), { n: ANY[Math.round((x / 1.5 + 1) * 7)] + 12 * (R() < .4), pan: x / 1.2, dl: .3, rv: .6 }); }
+    if (left > 3) d.beat(t, b, 'C.C.', .6); if (p % 4 === 0) hit('kick', t, .55, { rv: .5, lp: 300 });
+    if (left === 4) hit('noise', t, .11, { d: b * 16, at: b * 15.5, re: b * .4, loop: 1, lp: 400, cut2: 7000, rv: .4 }), d.bend('strings', t, b * 16, 48, 72, .16, { at: b * 15, re: b * .8, lp: 1500, rv: .5 }); if (left <= 2) d.beat(t, st, left === 2 ? 's...s...s...s...' : 's.s.s.s.sSsSSSSS', .6);
+  } else if (part === 4) {
+    // Wireframe: outlines first, then flat grey solids, then things start to go wrong.
+    const solid = left <= 8, wrong = left <= 4, slip = wrong ? 1 + (R() - .5) * .025 * (5 - left) : 1; if (p < 2) cursor(p ? .12 : .24); if (p === 0) hit('glass', t, .3, { n: 72, rv: .8, dl: .4 });
+    if (p > 0) for (let i = 0; i < 16; i++) if (i % 4 <= p) hit('blip', t + i * st, .085, { n: ch[(i + (i >> 2)) % 4], rate: slip, d: st * .7, re: .02, lp: 2600, pan: i & 1 ? .55 : -.55, dl: .12 });
+    if (p > 1) say(1, wrong ? ['toy', 'pipe', 'saw', 'phone', 'blip', 'tooth'] : solid ? 'toy' : 'blip', .22, { rate: slip, d: b * .45, re: .05, rv: .15 }); if (p > 1 && !solid) hit('blip', t, .2, { n: low, d: b * 3.6, re: .1, lp: 420 });
+    if (p > 1 && !solid) d.beat(t, b / 2, 'H.H.H.H.', .8);
+    if (solid) { for (const q of [0, 2]) ch.forEach((n, i) => hit('keys', t + q * b, .13, { n, rate: slip, d: b * .9, re: .1, pan: (i - 1.5) * .25, lp: 1500 })); for (const q of [0, 1, 2, 3]) hit('bass', t + q * b, .44, { n: low, ...(wrong ? { to: low - pick([0, 0, 5, 12]) } : {}), d: b * .8, re: .06, lp: 700 }); }
+    if (solid && !wrong) d.beat(t, b / 2, 'K.S.K.S.', .85), d.beat(t, b / 2, 'HHHHHHHH', .7);
+    if (wrong) { d.beat(t, st, [...'K..kS..s'].map(c => R() < .2 ? pick(['.', 'S', 't', 'R', 'O']) : c).join(''), .85); d.beat(t, st, 'h.hhh.hh', .7); const w = pick(['K', 'S', 'KS']), n0 = pick(ch) + 12; for (let i = 0; i < 16; i++) { d.beat(t + (2 + i / 8) * b, st / 2, w, .3 + i * .03); hit('blip', t + (2 + i / 8) * b, .1, { n: n0 - (i >> 2), d: st * .4, re: .01, pan: i & 1 ? .8 : -.8 }); } d.bend(pick(['blip', 'strings']), t + R() * 2 * b, b * 1.5, pick([72, 84, 60]), pick([36, 48, 96]), .07, { pan: R() * 1.6 - .8, at: .01, re: .05 }); }
+  } else if (part === 5) {
+    // The crash, and then nothing but the cursor.
+    if (p === 0) { for (let i = 0; i < 16; i++) hit('blip', t + i * b / 8, .15 * (1 - i / 24), { n: 63, d: b / 10, re: .005, rate: 1 - i * .015, lp: 3000, rv: .1 }); hit('strings', t, .2, { n: 48, to: 20, d: b * 2.5, re: b, loop: 1, lp: 900 }); d.beat(t, st / 2, 'KSKSKSKSkskskskss', .6); }
+    if (p > 0) { hit('blip', t + b, .16, { n: 60, d: b * .5, re: .02, lp: 1500, rv: .5 }); hit('blip', t + 3 * b, .16, { n: 60, d: b * .5, re: .02, lp: 1500, rv: .5 }); if (left === 1) hit('tick', t + 3.6 * b, .22, { n: 48, rv: .4 }); }
+  } else {
+    // It works.
+    const end = left <= 3; if (p === 0) hit('noise', t, .12, { d: b * 6, at: .005, re: b * 5.8, loop: 1, lp: 7000, cut2: 500, rv: .6 });
+    if (!(p & 1)) { d.pad('saw', t, b * 9, ch, left <= 4 ? .045 : .06, { lp: 500, cut2: p % 8 > 3 ? 2400 : 1600, at: b * (p ? 1.4 : .05), re: b * 2 }); if (left > 4) d.pad('aah', t, b * 9, ch.map(n => n + 12), .045 + (p >= 8 ? .015 : 0)); }
+    say(1, 'glass', end ? .22 : .26, { pan: R() - .5 });
+    if (!end) { say(1, 'vibes', .12, { pan: .4 }); if (p >= 8) say(1, 'box', .12, { rate: 2, pan: -.4 }); const e = p % 4 === 3; d.beat(t, st, e ? 'K...S.sK.K.kSsKs' : 'K.k.S..s.sK.S...', .9, .1); d.beat(t, b / 2, 'HhHhHoHh', .8, .06); bass(.55); }
+    else { cursor(.12); hit('bass', t, .4, { n: low, d: b * 3.5, re: b }); }
+  }
+});
+
+export const SONGS = { sea: deadAir, hotel, snow, garden, carnival, said, thought };
