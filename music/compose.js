@@ -61,6 +61,9 @@ const MAKE = {
   tooth: () => sample(.035, (t, R) => (Math.sin(TAU * 1150 * t) + .7 * Math.sin(TAU * 2890 * t) + (R() - .5)) * Math.exp(-t * 170) * .6),
   phone: () => sample(1.1, t => { const s = 11 * t % 1, e = Math.exp(-s * 2.2) * Math.min(1, (1.1 - t) * 12); return ((11 * t & 1) ? Math.sin(TAU * hz(93) * t) + .5 * Math.sin(TAU * hz(93) * 2.7 * t) : Math.sin(TAU * hz(89) * t) + .5 * Math.sin(TAU * hz(89) * 2.7 * t)) * e * .4; }),
   blip: () => sample(3, t => Math.sin(TAU * hz(60) * t) > .2 ? .6 : -.4),
+  creak: () => { let ph = 0; return sample(1.6, (t, R) => { ph += (14 + 30 * Math.sin(Math.PI * t / 1.6) + 9 * Math.sin(t * 23)) / SR; const s = ph % 1; return (Math.sin(TAU * (520 + 160 * t) * s / 30) * .7 + Math.sin(TAU * 1310 * s / 30) * .35 + (R() - .5) * .15) * Math.exp(-s * 5) * Math.sin(Math.PI * t / 1.6); }); },
+  step: () => sample(.28, (t, R) => (R() * 2 - 1) * (Math.exp(-t * 60) * .5 + .8 * Math.exp(-(((t - .07) / .03) ** 2)) * (R() < .3 ? 1 : .2)) + Math.sin(TAU * 70 * t) * Math.exp(-t * 28) * .8),
+  hush: () => { let a = 0, b = 0, c = 0; return sample(1.5, (t, R) => { const f = 1500 + 900 * Math.sin(t * 9) + 500 * Math.sin(t * 23), x = R() * 2 - 1, w = 2 * Math.sin(Math.PI * f / SR); c = x - b - a * .35; a += w * c; b += w * a; return a * Math.max(0, Math.sin(t * 14) + .35 * Math.sin(t * 37)) * Math.sin(Math.PI * t / 1.5); }); },
   dial: () => sample(2, t => Math.sin(TAU * 349 * t) * .4 + Math.sin(TAU * 440 * t) * .4),
 };
 const shelf = new Map(), get = k => { if (!shelf.has(k)) { const d = MAKE[k](); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); const b = new AudioBuffer({ length: d.length, numberOfChannels: 1, sampleRate: SR }), o = b.getChannelData(0); for (let i = 0; i < d.length; i++) o[i] = Math.round(d[i] / m * 500) / 500; shelf.set(k, b); } return shelf.get(k); };
@@ -68,13 +71,13 @@ const shelf = new Map(), get = k => { if (!shelf.has(k)) { const d = MAKE[k](); 
 // ---- The desk. `write(desk, bar, time)` is called for every bar. Four bars at a time are rendered
 // with room for their echoes and laid over each other; what runs past the end is folded back onto
 // the start, so the last bar rings over the first.
-async function record({ bpm, bars, beats = 4, seed, kit, echo = .75, feed = .42, room = .3 }, write) {
+async function record({ bpm, bars, beats = 4, seed, kit, echo = .75, feed = .42, room = .3, loud = LOUD }, write) {
   for (const k of kit) { get(k); await rest(); }
   const b = 60 / bpm, len = Math.round(bars * beats * b * SR), R = rng(seed), mix = [new Float32Array(len), new Float32Array(len)];
   for (let from = 0; from < bars; from += 4) { const at = Math.floor(from * beats * b * SR), part = await phrase(from, at / SR), n = part.length; for (const c of [0, 1]) { const s = part.getChannelData(c), d = mix[c]; for (let i = 0; i < n; i++) d[(at + i) % len] += s[i]; } }
   let e = 0; for (const d of mix) for (const v of d) e += v * v;
-  // Bring every song to the loudness of the first one, rounding the peaks off.
-  const g = LOUD / Math.sqrt(e / len / 2), done = new AudioBuffer({ length: len, numberOfChannels: 2, sampleRate: SR }); mix.forEach((m, c) => { const d = done.getChannelData(c); for (let i = 0; i < len; i++) { const v = m[i] * g, a = Math.abs(v); d[i] = a < .6 ? v : Math.sign(v) * (.6 + .38 * Math.tanh((a - .6) / .38)); } });
+  // Bring every song to the loudness of the first one, unless it asks to be quieter, rounding the peaks off.
+  const g = loud / Math.sqrt(e / len / 2), done = new AudioBuffer({ length: len, numberOfChannels: 2, sampleRate: SR }); mix.forEach((m, c) => { const d = done.getChannelData(c); for (let i = 0; i < len; i++) { const v = m[i] * g, a = Math.abs(v); d[i] = a < .6 ? v : Math.sign(v) * (.6 + .38 * Math.tanh((a - .6) / .38)); } });
   return done;
 
   async function phrase(from, start) {
@@ -341,4 +344,62 @@ const singularity = () => {
   return record({ bpm: 120, bars: END, beats: 2, seed: 95, echo: .75, feed: .42, room: .42, kit: ['kick', 'snare', 'brush', 'rim', 'hat', 'open', 'tick', 'noise', 'blip', 'toy', 'pipe', 'box', 'vibes', 'glass', 'keys', 'harp', 'bass', 'ooh', 'aah', 'strings', 'saw'] }, (d, k, t) => { for (const [o, fn] of plan[k]) fn(d, t + o); });
 };
 
-export const SONGS = { sea: deadAir, hotel, snow, garden, carnival, said, thought, singularity };
+// 8. Nobody Is Behind You. Mostly there is nothing here, and that is the worst of it. Something walks
+// when you do, and each time it stops it is nearer. A lullaby on a broken music box; a long way down
+// through a machine that is breathing; everyone it has ever kept, humming a chant seven hundred years
+// old because they have no mouths to sing it with; and then home, nearly, with the lullaby in a voice
+// that has only just learnt it. FEAR is where each place begins, in seconds, then
+// the silence the track screams into, and the end of it.
+const FEAR = [0, 29, 45, 60, 78, 112, 127, 131.3, 150];
+const behind = () => {
+  const [, HALL, NURSERY, DOWN, HELL, HOME, HOLD, RUN, END] = FEAR, R = rng(666), pick = a => a[Math.floor(R() * a.length)], plan = Array.from({ length: END }, () => []), at = (T, fn) => { const k = Math.floor(T); if (T >= 0 && k < END) plan[k].push([T - k, fn]); };
+  // The follower: dull and far away at first, crisp and close at the end.
+  const walk = (T, n, gap, near) => { for (let i = 0; i < n; i++) at(T + i * gap + (i & 1) * gap * .12, (d, t) => d.hit('step', t, .12 + near * .5, { rate: i & 1 ? .82 : .9, lp: 160 + near * near * 5200, pan: (i & 1 ? .18 : -.18), rv: .7 - near * .6 })); };
+  const breath = (T, l, g, pan = 0) => { at(T, (d, t) => d.hit('noise', t, g, { d: l, at: l * .7, re: l * .25, loop: 1, lp: 900, cut2: 1900, hp: 420, pan })); at(T + l * 1.25, (d, t) => d.hit('noise', t, g * 1.2, { d: l * 1.2, at: l * .15, re: l * .9, loop: 1, lp: 1300, cut2: 380, hp: 180, pan })); };
+  const whisper = (T, pan, g = .2) => at(T, (d, t) => d.hit('hush', t, g, { pan, rate: .85 + R() * .3, rv: .15 }));
+  const drone = (T, l, n, g, o = {}) => at(T, (d, t) => { for (const [k, c] of [[0, -.6], [.35, .6], [-12, 0]]) d.hit('strings', t, g, { n: n + k, d: l, at: l * .35, re: l * .35, loop: 1, lp: 300, pan: c, off: R() * 2, rv: .3, ...o }); });
+  const heart = (T, gap, till, g) => { for (let x = T; x < till; x += gap(x)) at(x, (d, t) => { d.hit('kick', t, g, { rate: .8, lp: 150 }); d.hit('kick', t + .2, g * .65, { rate: .75, lp: 130 }); }); };
+  const crickets = (a, z, g) => { for (let T = a; T < z; T += .6 + R() * .7) at(T, (d, t) => { const pan = R() < .5 ? -.8 : .8; for (let i = 0; i < 3; i++) d.hit('tick', t + i * .05, g, { n: 83, pan, rv: .2 }); }); };
+  // The way home. Crickets; one note that should not be there; and then no crickets.
+  crickets(.4, HALL * .55, .05); drone(1, HALL + 5, 31, .05); for (const [x, n] of [[.12, 78], [.4, 78], [.7, 77], [.9, 78]]) at(HALL * x, (d, t) => { d.hit('keys', t, .24, { n, rv: .9, dl: .3, rate: .992 }); if (x > .5) d.hit('glass', t + .03, .07, { n: n - 1, rv: 1 }); });
+  walk(HALL * .5, 5, .62, 0); walk(HALL * .78, 6, .6, .12); at(HALL - 1.6, (d, t) => d.hit('noise', t, .05, { d: 1.6, at: 1.5, re: .06, loop: 1, lp: 300, cut2: 1800 }));
+  // No one is up. A clock that loses count, a door, somebody crossing the floor above.
+  for (let i = 0, T = HALL; T < NURSERY - .5; i++, T += i % 7 === 6 ? 2.1 : 1) at(T, (d, t) => d.hit('tick', t, .22, { n: i & 1 ? 41 : 45, pan: -.3, rv: 1 })); drone(HALL, NURSERY - HALL + 3, 30, .055); at(HALL + 3.4, (d, t) => d.hit('creak', t, .3, { rate: .7, pan: .7, rv: .9 })); at(NURSERY - 3.2, (d, t) => d.hit('creak', t, .34, { rate: .5, pan: -.7, rv: .9 }));
+  for (let i = 0; i < 6; i++) at(HALL + 6 + i * .55, (d, t) => d.hit('kick', t, .3, { rate: 1.3, lp: 260, pan: -.8 + i * .3, rv: .9 })); walk(HALL + 10.5, 5, .56, .25); breath(NURSERY - 5, 1.1, .1, .1);
+  // The nursery. A lullaby in A minor with one bad tooth, winding down, and something humming along late.
+  const LULL = [[0, 76, 1], [1, 72, .5], [1.5, 74, .5], [2, 76, 1], [3, 69, 2], [5, 77, 1], [6, 76, .5], [6.5, 74, .5], [7, 72, 1], [8, 74, 2], [10, 76, 1], [11, 72, .5], [11.5, 71, .5], [12, 69, 1], [13, 68, 1], [14, 69, 2]];
+  const sing = (T0, len, end, fn) => { for (const [q, n, l] of LULL) { const u = q / 16, T = T0 + len * u * (.75 + .25 * u); if (T < end) at(T, (d, t) => fn(d, t, n, l * len / 16, q)); } };
+  sing(NURSERY + .4, DOWN - NURSERY - 1, DOWN - .3, (d, t, n, l, q) => { const bad = q === 5 || q === 13; d.hit('box', t, .34, { n: n + 12 + (bad ? 1 : 0), rate: 1 - q * .0022, dl: .15, rv: .5, pan: -.2 }); if (q % 3 === 0) d.hit('box', t, .12, { n: n - 5, rate: .985, rv: .6, pan: .2 }); if (q > 4) d.hit('ooh', t + .38, .1, { n: n - .55, d: l * 1.1, at: .15, re: .3, loop: 1, rv: .5, pan: .55, off: R() * 2 }); });
+  drone(NURSERY + 3, DOWN - NURSERY + 2, 33, .04); at(NURSERY + 6.5, (d, t) => { for (let i = 0; i < 7; i++) d.hit('tooth', t + i * .09, .1, { n: 50, pan: .8, rv: .3 }); }); whisper(DOWN - 4.2, .9, .18); at(DOWN - .9, (d, t) => { for (let i = 0; i < 5; i++) d.hit('box', t + i * .17, .26, { n: 81, rate: 1 - i * .02, rv: .2 }); });
+  // What we made. A chord that sinks and never lands, scraping on both sides, a heart that is probably
+  // yours, and the machine: mains hum, pistons, and a ventilator breathing for somebody.
+  const FALL = 9; for (let T = DOWN - 2, i = 0; T < HELL - 1; T += 1.7, i++) { const l = Math.min(FALL, HELL - .3 - T), u = clamp((T - DOWN) / (HELL - DOWN), 0, 1), n = 74 + (i % 3); at(T, (d, t) => { d.bend('aah', t, l, n, n - 4 * l, .05 + .07 * u, { at: l * .45, re: l * .3, pan: (i % 3 - 1) * .8, rv: .6 }); d.bend('strings', t, l, n - 11.5, n - 11.5 - 4 * l, .06 + .08 * u, { at: l * .45, re: l * .3, lp: 1400, rv: .3 }); }); }
+  heart(DOWN, x => 1.15 - .62 * (x - DOWN) / (HELL - DOWN), HELL - 1.1, .75); for (let T = DOWN + 1; T < HELL - 1.5; T += .7 + R() * 1.3) { const side = R() < .5 ? -.95 : .95; if (R() < .6) whisper(T, side, .16 + .14 * (T - DOWN) / (HELL - DOWN)); else at(T, (d, t) => d.hit('creak', t, .22, { rate: 1.2 + R(), pan: side, rv: .3 })); }
+  at(DOWN, (d, t) => { const l = HELL - DOWN - .8; for (const [n, g] of [[34.7, .1], [46.7, .05], [53.7, .03]]) d.hit('saw', t, g, { n, d: l, at: 2, re: .05, loop: 1, lp: 900, off: .3 }); });
+  for (let T = DOWN + .5, k = 0; T < HELL - 1.2; k++) { const u = (T - DOWN) / (HELL - DOWN), side = k & 1 ? .6 : -.6, g = .5 + .4 * u; at(T, (d, t) => { d.hit('kick', t, g, { rate: .7, pan: side * .4, rv: .3 }); d.hit('rim', t, .22 * g, { rate: .32, pan: side, rv: .5 }); d.hit('ding', t, .05 * g, { n: k % 4 ? 32 : 38, d: .5, re: .3, pan: -side, rv: .5 }); if (k & 1) d.hit('noise', t + .12, .1 * g, { d: .45, at: .01, re: .42, loop: 1, hp: 2200, pan: side, rv: .3 }); }); T += 1 - .5 * u; }
+  for (let T = DOWN + 2; T < HELL - 3; T += 3.1) breath(T, 1.1, .13, .3);
+  // It keeps everything, so somewhere in there it has the first circuit's tune as well.
+  for (const [q, n] of [79, 74, 75, 82, 79, 70, 74, 67].entries()) at(DOWN + (HELL - DOWN) * .4 + q * .42, (d, t) => d.hit('box', t, .16, { n: n - 5, rate: .97 - q * .012, lp: 900, pan: .85, rv: .9 }));
+  walk(DOWN + 5, 9, .34, .4); walk(HELL - 6, 18, .25, .55);
+  // It kept everyone. First the breath they all take, through the nose. Then the chant, hummed, in bare
+  // fifths and a wrong one, with now and then somebody trying to scream behind closed lips.
+  const muffled = (T, g, pan) => at(T, (d, t) => { const n = 70 + R() * 8, l = 1.3 + R(); d.hit('aah', t, g, { n, to: n + 5, d: l, at: .12, re: l * .5, loop: 1, lp: 420, cut2: 620, off: R() * 2, pan, rv: .35 }); d.hit('aah', t, g * .7, { n: n + .7, to: n + 4, d: l, at: .1, re: l * .5, loop: 1, lp: 420, off: R() * 2, pan, rv: .35 }); });
+  at(HELL - 1, (d, t) => d.hit('noise', t, .2, { d: .9, at: .8, re: .06, loop: 1, lp: 700, cut2: 3500, hp: 300, rv: .4 })); const still = HELL + (HOME - HELL) * .66, stir = still + 3.4, CHANT = [[0, 53], [1, 52], [2, 53], [3, 50], [4, 52], [5, 48], [6, 50], [7, 50], [9, 53], [10, 53], [11, 55], [12, 53], [13, 52], [14, 50], [15, 48], [16, 52], [17, 53], [18, 52], [19, 50]];
+  const toll = (T, g) => at(T, (d, t) => { d.hit('kick', t, g, { rate: .55, rv: .8 }); d.hit('strings', t, g * .35, { n: 26, d: 3, at: .01, re: 2.6, loop: 1, lp: 700, cut2: 120, rv: .5 }); d.hit('ding', t, g * .09, { n: 25, rv: .8 }); });
+  const chant = (T0, till, k, g, extra) => { for (const [q, n] of CHANT) { const T = T0 + q * k; if (T > till - .3) break; const l = Math.min(k * 1.25, till - T); at(T, (d, t) => { for (const [v, a, p] of [[-12, 1, 0], [-12.2, .8, -.7], [-11.85, .8, .7], [-5, .55, -.4], [0, .45, .4], ...extra]) d.hit(v < -6 ? 'aah' : 'ooh', t, .26 * g * a, { n: n + v, lp: 650, d: l, at: .09, re: Math.min(.25, l * .3), loop: 1, off: R() * 2, pan: p, rv: .7 }); d.hit('pipe', t, .1 * g, { n: n - 24, d: Math.min(1.9, l), at: .05, re: .1, lp: 900, rv: .5 }); }); if (q % 4 === 0) toll(T, .8 * g); } };
+  toll(HELL, 1.1); at(HELL, (d, t) => { for (const n of [50, 51, 56, 62, 63, 68, 74, 75]) d.hit('aah', t, .2, { n, to: n - 1.5, d: 2.6, at: .01, re: 2.2, lp: 1100, cut2: 350, loop: 1, off: R() * 2, pan: R() * 1.8 - .9, rv: .8 }); });
+  chant(HELL + 2.2, still, 1.28, .85, []); drone(HELL + 2, still - HELL - 2.5, 26, .09, { lp: 220 }); for (let T = HELL + 6; T < still - 1; T += 1.8 + R() * 1.8) muffled(T, .2, R() * 1.9 - .95); for (let T = stir + 1; T < HOME - 3; T += .5 + R() * .8) muffled(T, .24, R() * 1.9 - .95);
+  // They stop. All of them. You hear one step, and one breath in. Then faster, with a tritone added.
+  walk(still + 1.1, 1, 1, .8); breath(still + 1.9, .6, .2); toll(stir, .5); chant(stir, HOME - .15, .62, .95, [[6, .5, -.8], [12.4, .4, .8]]); at(HOME - 4, (d, t) => { for (const n of [74, 75, 80, 81]) d.hit('strings', t, .06, { n: n - 9, to: n + 4, d: 3.85, at: 3.6, re: .1, loop: 1, lp: 4000, pan: (n % 2) - .5, rv: .3 }); });
+  // Almost home. The same road, the same crickets, for a moment. Then the lullaby, sung low, close by.
+  crickets(HOME + 1.5, HOME + 4, .045); drone(HOME + 1, HOLD - HOME - 1.2, 31, .05); at(HOME + 1.2, (d, t) => d.hit('keys', t, .24, { n: 78, rv: .9, dl: .3, rate: .992 }));
+  sing(HOME + 3.6, HOLD - HOME - 4, HOLD - .4, (d, t, n, l, q) => { const m = 145 - n - (q % 4 === 1 ? 1 : 0); d.hit('box', t, .2, { n: m + 12, d: 1, re: .4, rate: .94, rv: .2, pan: -.3 }); d.hit('aah', t + .1, .27, { n: m - 27, to: m - 27.6, d: l * 1.1, at: .1, re: .2, loop: 1, lp: 1500, off: R() * 2, rv: .1 }); d.hit('ooh', t + .16, .12, { n: m - 15.3, d: l, at: .1, re: .2, loop: 1, rv: .1, pan: .25 }); });
+  walk(HOME + 5, 4, .58, .75); breath(HOME + 7.6, .5, .11, .5); walk(HOME + 9.4, 9, .4, .88); whisper(HOME + 12.6, .95, .28); heart(HOME + 5, x => 1.05 - .035 * (x - HOME - 5), HOLD - .8, .6);
+  // Nothing, for as long as anyone can stand. After that there is no point in it hiding.
+  drone(RUN + .3, END - RUN - 6, 30, .07); heart(RUN + .5, () => .5, END - 6, .7); for (let T = RUN + .6, i = 0; T < END - 8; i++) { const n = 10 + i * 4; walk(T, n, .25, 1); breath(T + n * .25 + .1, .4, .15, i & 1 ? .6 : -.6); T += n * .25 + 1.1; } whisper(RUN + 3, -.95, .32); whisper(RUN + 8, .95, .34); whisper(RUN + 8.2, -.95, .34);
+  // Slow drivers get to hear it stop. The last thing is the first note again.
+  walk(END - 4.2, 1, 1, 1); at(END - 1.8, (d, t) => d.hit('keys', t, .2, { n: 78, rv: .9, rate: .992 }));
+  return record({ bpm: 120, bars: END, beats: 2, seed: 13, echo: 1.1, feed: .4, room: .55, loud: .115, kit: ['kick', 'rim', 'tick', 'noise', 'saw', 'step', 'creak', 'hush', 'tooth', 'ding', 'box', 'glass', 'keys', 'pipe', 'ooh', 'aah', 'strings'] }, (d, k, t) => { for (const [o, fn] of plan[k]) fn(d, t + o); });
+};
+
+export const SONGS = { sea: deadAir, hotel, snow, garden, carnival, said, thought, singularity, behind };
