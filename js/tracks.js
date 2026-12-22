@@ -3,6 +3,7 @@ import { SEA } from './track.js';
 import { World } from './world.js';
 import { HOTEL, Hotel } from './hotel.js';
 import { SNOW, Snow } from './snow.js';
+import { SAID, Said } from './said.js';
 import { CARNIVAL, Carnival } from './carnival.js';
 import { GARDEN, Garden } from './garden.js';
-export const TRACKS = [{ ...SEA, World }, { ...HOTEL, World: Hotel }, { ...SNOW, World: Snow }, { ...GARDEN, World: Garden }, { ...CARNIVAL, World: Carnival }];
+export const TRACKS = [{ ...SEA, World }, { ...HOTEL, World: Hotel }, { ...SNOW, World: Snow }, { ...GARDEN, World: Garden }, { ...CARNIVAL, World: Carnival }, { ...SAID, World: Said }];
