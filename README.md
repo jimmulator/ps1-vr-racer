@@ -35,6 +35,7 @@ No build step, no libraries, no downloaded assets. Serve the folder over HTTPS (
 - `js/world.js` The Drained Sea's scenery, lamps and sky. `js/realm.js` what the other places share; `js/hotel.js` Hotel Insomnia; `js/snow.js` Snow on Channel 3. Worlds are built off the main thread (`js/build.js`, `js/loader.js`). `js/tex.js` every texture, painted in code at 64x64 in 16 colours.
 - `js/render.js` the PS1 look: vertex snapping, affine texturing, 5-bit colour with the console's dither matrix, vertex fog, and the CRT pass.
 - `js/models.js`, `js/ui.js`, `js/input.js`, `js/audio.js`, `js/main.js` cars and cockpit, screens, controls, synthesised sound, and the game loop.
+- `js/songs.js`, `music/` one song per circuit. Each is written as notes in `music/compose.js`, synthesised, and baked to .mp3 with `node music/bake.mjs`. No recordings or samples from elsewhere.
 
 In a headset, one game pixel covers the same angle as a pixel of a 320x240 picture filling 60 degrees of view. The wobble is computed once from between the eyes so both eyes agree, and the dashboard television and mirror are drawn at full sharpness so they stay readable.
 
