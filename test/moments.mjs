@@ -1,0 +1,11 @@
+// Sets the car down at chosen places on a circuit, mid-race, lets it roll, and takes stills.  usage: node test/moments.mjs <n> '[[s, view, seconds], ...]' [out.jpg]
+import { open } from './shot.mjs'; import fs from 'fs'; import { execFileSync } from 'child_process';
+const n = +process.argv[2], list = JSON.parse(process.argv[3]), out = process.argv[4] || `/tmp/moments${n}.jpg`, { p, done } = await open('index.html?hold&track=' + n); await p.waitForFunction('window.READY', null, { timeout: 90000 }); const pics = [];
+await p.evaluate(async () => { const c = document.getElementById('c'); c.width = 640; c.height = 480; window.heard = []; GAME.snd.scare = k => heard.push(k); const { Driver } = await import('./js/driver.js'), d = new Driver(GAME.me.car, .955, .3), r = GAME.input.read.bind(GAME.input); GAME.input.read = (dt, c, x) => { const o = r(dt, c, x); if (GAME.state === 'race') { const keep = c.in; c.in = { ...keep }; d.update(dt, []); Object.assign(o, { throttle: c.in.throttle, brake: c.in.brake, steer: c.in.steer }); c.in = keep; } return o; }; GAME.begin('trial'); });
+for (const [k, [s, view, sec]] of list.entries()) { const [url, st] = await p.evaluate(([s, view, sec]) => { const G = GAME, c = G.me.car, T = G.T, i = Math.round(s * T.N); heard.length = 0; c.place(i, T.line[i]); const v = Math.min(28, T.lineV[i]); c.v = [T.tx[i] * v, T.grade[i] * v, T.tz[i] * v]; c.wheels.forEach(w => { w.om = v / .31; }); c.gear = 3; G.view = view; G.me.lap = 1; G.me.prev = G.sIdx(c); G.camY = undefined; for (let t = 0; t < sec; t += 1 / 60) { STEP.flat(1 / 60); if (t > sec - .12 || (t * 60 | 0) % 6 === 0) STEP.render(1 / 60); } return [document.getElementById('c').toDataURL('image/jpeg', .92), [c.hint.i, (c.fwd * 3.6) | 0, ...heard, G.R.gl.getError()].join(' ')]; }, [s, view, sec]); console.log(s, st); const f = `/tmp/mo${k}.jpg`; fs.writeFileSync(f, Buffer.from(url.split(',')[1], 'base64')); pics.push(f); } await done();
+execFileSync('python3', ['-c', `
+import sys
+from PIL import Image
+f=sys.argv[2:];c=3;W,H=640,480;r=-(-len(f)//c);s=Image.new('RGB',(c*W,r*H))
+for i,x in enumerate(f): s.paste(Image.open(x),((i%c)*W,(i//c)*H))
+s.save(sys.argv[1],quality=88)`, out, ...pics]);

@@ -37,6 +37,23 @@ export class Sound {
   restart() { if (this.tape && this.cur === this.want) this.roll(this.tape.s.buffer); }
   beep(f, d = .15, g = .25) { if (!this.on) return; const cx = this.cx, o = cx.createOscillator(), a = cx.createGain(), t = cx.currentTime; o.type = 'square'; o.frequency.value = f; a.gain.setValueAtTime(g * .5, t); a.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(a).connect(this.out); o.start(); o.stop(t + d); }
   thud(k) { if (!this.on) return; const cx = this.cx, s = cx.createBufferSource(), a = cx.createGain(), f = cx.createBiquadFilter(), t = cx.currentTime; s.buffer = this.gravel.s.buffer; f.type = 'lowpass'; f.frequency.value = 300 + 900 * k; a.gain.setValueAtTime(k * 1.4, t); a.gain.exponentialRampToValueAtTime(.001, t + .28); s.connect(f).connect(a).connect(this.cab); s.start(t, Math.random()); s.stop(t + .3); }
+  // One-off frights, made before the race so that nothing stutters when they are wanted.
+  brace() {
+    if (!this.on || this.frights) return; const S = Math.sin, W = R => R() * 2 - 1, sm = smooth; let a = 0, b = 0, ph = 0; const lp = (v, k) => a += (v - a) * k, lp2 = (v, k) => b += (v - b) * k, B = (sec, fn) => { a = b = ph = 0; return this.buf(sec, fn); };
+    this.frights = {
+      whisper: [B(2.6, (i, R, t) => { const v = W(R), y = v - lp(v, .32), syl = Math.max(0, S(t * 19 + 2 * S(t * 5))) ** 2 * (S(t * 3.1) > -.5 ? 1 : 0); return y * syl * S(Math.PI * t / 2.6) * .55; }), .5],
+      breath: [B(3.2, (i, R, t) => { const inn = t < 1.4 ? S(Math.PI * t / 1.4) : 0, out = t > 1.7 ? S(Math.PI * (t - 1.7) / 1.5) : 0, v = lp(W(R), .1 + .2 * inn); return (v - lp2(v, .03)) * (inn * 1.6 + out * 2.2) * (1 + .3 * S(t * 140)); }), .8],
+      drop: [B(1.6, (i, R, t) => { ph += (90 * Math.exp(-t * 3) + 24) / SR; return S(TAU * ph) * Math.exp(-t * 2) * .95 + W(R) * Math.exp(-t * 60) * .5; }), .8],
+      sting: [B(2.2, (i, R, t) => { let v = 0; for (const f of [622, 659, 698, 1318, 1396, 2217]) v += S(TAU * f * (1 + .012 * t) * t + 2 * S(t * 31)); return (v / 4.4 + W(R) * .25) * Math.min(1, t * 90) * Math.exp(-t * 2.4); }), .6],
+      slam: [B(1.5, (i, R, t) => lp(W(R), .25) * Math.exp(-t * 14) * 2.6 + S(TAU * 58 * t) * Math.exp(-t * 7) * .8), .9],
+      knock: [B(2, (i, R, t) => [.05, .45, .85, 1.55].reduce((s, o) => t < o ? s : s + (S(TAU * 128 * (t - o)) + .5 * S(TAU * 311 * (t - o)) + W(R) * .3) * Math.exp(-(t - o) * 32), 0) * .8), .8],
+      giggle: [B(1.9, (i, R, t) => { const n = Math.floor(t * 7.5), u = t * 7.5 % 1, f = [880, 1040, 990, 1180, 1040, 930, 830, 990, 880, 740, 700, 620, 560, 520][n % 14] * (1 + .12 * S(Math.PI * u)); ph += f / SR; return n > 12 ? 0 : (S(TAU * ph) + .4 * S(TAU * ph * 2) + .2 * W(R)) * S(Math.PI * Math.min(1, u * 1.5)) * .42; }), .5],
+      creak: [B(2.4, (i, R, t) => { ph += (34 + 60 * S(t * 1.3) ** 2 + 9 * S(t * 23)) / SR; const p = ph % 1; return (S(TAU * 610 * p / 34) * Math.exp(-p * 9) + S(TAU * 1420 * p / 34) * Math.exp(-p * 14) * .6) * S(Math.PI * t / 2.4) * .8; }), .6],
+      groan: [B(4.5, (i, R, t) => { ph += (41 + 13 * S(t * 1.2) + 5 * S(t * 7)) / SR; const p = ph % 1; return Math.tanh(((p * 2 - 1) * .8 + S(TAU * ph * 2.51) * .5 + lp(W(R), .08)) * 1.6) * sm(0, .9, t) * sm(4.5, 2.8, t) * .75; }), .8],
+      screech: [B(1.5, (i, R, t) => { const f = 1150 + 620 * S(t * 9) + 300 * S(t * 47); ph += f / SR; const v = S(TAU * ph + 3.2 * S(TAU * ph * .503)) + S(TAU * ph * 1.063 + 2 * S(TAU * 83 * t)) + W(R) * .8; return Math.tanh(v * 1.3) * Math.min(1, t * 160) * sm(1.5, .7, t) * .95; }), .85],
+    };
+  }
+  scare(k) { const f = this.on && this.frights?.[k]; if (!f) return; const cx = this.cx, s = cx.createBufferSource(), g = cx.createGain(); s.buffer = f[0]; g.gain.value = f[1]; s.connect(g); g.connect(this.out); if (k !== 'breath' && k !== 'whisper') g.connect(this.verb); s.start(); }
   song(pos, dist) { if (!this.on) return; const s = this.cx.createBufferSource(), g = this.cx.createGain(); s.buffer = this.whale; s.playbackRate.value = .8 + Math.random() * .4; g.gain.value = .3 * clamp(1 - dist / 700, 0, 1); s.connect(g); g.connect(this.out); g.connect(this.verb); s.start(); }
   update(car, near, tun, quiet) {
     if (!this.on) return; const t = this.cx.currentTime, S = (p, v, k = .03) => p.setTargetAtTime(v, t, k), rpm = car.rpm, load = clamp(car.load || 0, 0, 1), sp = Math.abs(car.fwd), m = quiet ? .35 : 1;
