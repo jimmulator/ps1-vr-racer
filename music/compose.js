@@ -348,10 +348,11 @@ const singularity = () => {
 // when you do, and each time it stops it is nearer. A lullaby on a broken music box; a long way down
 // through a machine that is breathing; everyone it has ever kept, humming a chant seven hundred years
 // old because they have no mouths to sing it with; and then home, nearly, with the lullaby in a voice
-// that has only just learnt it. FEAR is where each place begins, in seconds.
-const FEAR = [0, 24, 40, 55, 75, 115, 150];
+// that has only just learnt it. FEAR is where each place begins, in seconds, then
+// the silence the track screams into, and the end of it.
+const FEAR = [0, 29, 45, 60, 78, 112, 127, 131.3, 150];
 const behind = () => {
-  const [, HALL, NURSERY, DOWN, HELL, HOME, END] = FEAR, R = rng(666), pick = a => a[Math.floor(R() * a.length)], plan = Array.from({ length: END }, () => []), at = (T, fn) => { const k = Math.floor(T); if (T >= 0 && k < END) plan[k].push([T - k, fn]); };
+  const [, HALL, NURSERY, DOWN, HELL, HOME, HOLD, RUN, END] = FEAR, R = rng(666), pick = a => a[Math.floor(R() * a.length)], plan = Array.from({ length: END }, () => []), at = (T, fn) => { const k = Math.floor(T); if (T >= 0 && k < END) plan[k].push([T - k, fn]); };
   // The follower: dull and far away at first, crisp and close at the end.
   const walk = (T, n, gap, near) => { for (let i = 0; i < n; i++) at(T + i * gap + (i & 1) * gap * .12, (d, t) => d.hit('step', t, .12 + near * .5, { rate: i & 1 ? .82 : .9, lp: 160 + near * near * 5200, pan: (i & 1 ? .18 : -.18), rv: .7 - near * .6 })); };
   const breath = (T, l, g, pan = 0) => { at(T, (d, t) => d.hit('noise', t, g, { d: l, at: l * .7, re: l * .25, loop: 1, lp: 900, cut2: 1900, hp: 420, pan })); at(T + l * 1.25, (d, t) => d.hit('noise', t, g * 1.2, { d: l * 1.2, at: l * .15, re: l * .9, loop: 1, lp: 1300, cut2: 380, hp: 180, pan })); };
@@ -391,9 +392,11 @@ const behind = () => {
   // They stop. All of them. You hear one step, and one breath in. Then faster, with a tritone added.
   walk(still + 1.1, 1, 1, .8); breath(still + 1.9, .6, .2); toll(stir, .5); chant(stir, HOME - .15, .62, .95, [[6, .5, -.8], [12.4, .4, .8]]); at(HOME - 4, (d, t) => { for (const n of [74, 75, 80, 81]) d.hit('strings', t, .06, { n: n - 9, to: n + 4, d: 3.85, at: 3.6, re: .1, loop: 1, lp: 4000, pan: (n % 2) - .5, rv: .3 }); });
   // Almost home. The same road, the same crickets, for a moment. Then the lullaby, sung low, close by.
-  crickets(HOME + 2.5, HOME + 8, .045); drone(HOME + 1, END - HOME - 3, 31, .05); at(HOME + 2, (d, t) => d.hit('keys', t, .24, { n: 78, rv: .9, dl: .3, rate: .992 })); walk(HOME + 5, 4, .6, .75);
-  sing(HOME + 8.5, 17, END, (d, t, n, l, q) => { const m = 145 - n - (q % 4 === 1 ? 1 : 0); d.hit('box', t, .2, { n: m + 12, rate: .94, rv: .3, pan: -.3 }); d.hit('aah', t + .1, .27, { n: m - 27, to: m - 27.6, d: l * 1.15, at: .1, re: .25, loop: 1, lp: 1500, off: R() * 2, rv: .12 }); d.hit('ooh', t + .16, .12, { n: m - 15.3, d: l, at: .1, re: .25, loop: 1, rv: .1, pan: .25 }); });
-  for (let T = HOME + 10, i = 0; T < END - 7; i++) { const near = Math.min(1, .75 + i * .06), n = 4 + i * 2, gap = Math.max(.27, .58 - i * .07); walk(T, n, gap, near); breath(T + n * gap + .15, .5, .1 + i * .035, i & 1 ? .5 : -.5); T += n * gap + 2.2; } heart(HOME + 12, x => Math.max(.55, 1.1 - (x - HOME - 12) * .03), END - 6, .6); whisper(HOME + 14, .95, .28); whisper(HOME + 21, -.95, .32);
+  crickets(HOME + 1.5, HOME + 4, .045); drone(HOME + 1, HOLD - HOME - 1.2, 31, .05); at(HOME + 1.2, (d, t) => d.hit('keys', t, .24, { n: 78, rv: .9, dl: .3, rate: .992 }));
+  sing(HOME + 3.6, HOLD - HOME - 4, HOLD - .4, (d, t, n, l, q) => { const m = 145 - n - (q % 4 === 1 ? 1 : 0); d.hit('box', t, .2, { n: m + 12, d: 1, re: .4, rate: .94, rv: .2, pan: -.3 }); d.hit('aah', t + .1, .27, { n: m - 27, to: m - 27.6, d: l * 1.1, at: .1, re: .2, loop: 1, lp: 1500, off: R() * 2, rv: .1 }); d.hit('ooh', t + .16, .12, { n: m - 15.3, d: l, at: .1, re: .2, loop: 1, rv: .1, pan: .25 }); });
+  walk(HOME + 5, 4, .58, .75); breath(HOME + 7.6, .5, .11, .5); walk(HOME + 9.4, 9, .4, .88); whisper(HOME + 12.6, .95, .28); heart(HOME + 5, x => 1.05 - .035 * (x - HOME - 5), HOLD - .8, .6);
+  // Nothing, for as long as anyone can stand. After that there is no point in it hiding.
+  drone(RUN + .3, END - RUN - 6, 30, .07); heart(RUN + .5, () => .5, END - 6, .7); for (let T = RUN + .6, i = 0; T < END - 8; i++) { const n = 10 + i * 4; walk(T, n, .25, 1); breath(T + n * .25 + .1, .4, .15, i & 1 ? .6 : -.6); T += n * .25 + 1.1; } whisper(RUN + 3, -.95, .32); whisper(RUN + 8, .95, .34); whisper(RUN + 8.2, -.95, .34);
   // Slow drivers get to hear it stop. The last thing is the first note again.
   walk(END - 4.2, 1, 1, 1); at(END - 1.8, (d, t) => d.hit('keys', t, .2, { n: 78, rv: .9, rate: .992 }));
   return record({ bpm: 120, bars: END, beats: 2, seed: 13, echo: 1.1, feed: .4, room: .55, loud: .115, kit: ['kick', 'rim', 'tick', 'noise', 'saw', 'step', 'creak', 'hush', 'tooth', 'ding', 'box', 'glass', 'keys', 'pipe', 'ooh', 'aah', 'strings'] }, (d, k, t) => { for (const [o, fn] of plan[k]) fn(d, t + o); });
