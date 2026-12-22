@@ -26,9 +26,15 @@ export class Sound {
   async tune() {
     if (this.busy) return; this.busy = true;
     try { while (this.cur !== this.want) { const i = this.want; let b = this.made.get(i); if (!b) try { b = await SONGS[i](); } catch (e) { console.error(e); if (this.want === i) this.want = this.cur ?? 0; if (this.want === i) return; continue; } this.made.delete(i); this.made.set(i, b); if (this.made.size > 2) this.made.delete(this.made.keys().next().value); if (i !== this.want) continue;
-      const cx = this.cx, t = cx.currentTime, old = this.tape, s = cx.createBufferSource(), g = cx.createGain(); if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, .4); old.s.stop(t + 3); } s.buffer = b; s.loop = true; if (b.to) { s.loopStart = b.from; s.loopEnd = b.to; } g.gain.setValueAtTime(old ? 0 : 1, t); g.gain.setTargetAtTime(1, t, .25); s.connect(g).connect(this.mg); s.start(0, b.from || 0); this.tape = { s, g }; this.cur = i; } }
+      this.roll(b); this.cur = i; } }
     finally { this.busy = false; }
   }
+  // Put a song on from its beginning, fading out whatever was playing.
+  roll(b) {
+    const cx = this.cx, t = cx.currentTime, old = this.tape, s = cx.createBufferSource(), g = cx.createGain(); if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, .4); old.s.stop(t + 3); } s.buffer = b; s.loop = true; if (b.to) { s.loopStart = b.from; s.loopEnd = b.to; } g.gain.setValueAtTime(old ? 0 : 1, t); g.gain.setTargetAtTime(1, t, .25); s.connect(g).connect(this.mg); s.start(0, b.from || 0); this.tape = { s, g, t };
+  }
+  // Take the song back to its beginning, to line it up with the race. One still loading starts there anyway.
+  restart() { if (this.tape && this.cur === this.want) this.roll(this.tape.s.buffer); }
   beep(f, d = .15, g = .25) { if (!this.on) return; const cx = this.cx, o = cx.createOscillator(), a = cx.createGain(), t = cx.currentTime; o.type = 'square'; o.frequency.value = f; a.gain.setValueAtTime(g * .5, t); a.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(a).connect(this.out); o.start(); o.stop(t + d); }
   thud(k) { if (!this.on) return; const cx = this.cx, s = cx.createBufferSource(), a = cx.createGain(), f = cx.createBiquadFilter(), t = cx.currentTime; s.buffer = this.gravel.s.buffer; f.type = 'lowpass'; f.frequency.value = 300 + 900 * k; a.gain.setValueAtTime(k * 1.4, t); a.gain.exponentialRampToValueAtTime(.001, t + .28); s.connect(f).connect(a).connect(this.cab); s.start(t, Math.random()); s.stop(t + .3); }
   song(pos, dist) { if (!this.on) return; const s = this.cx.createBufferSource(), g = this.cx.createGain(); s.buffer = this.whale; s.playbackRate.value = .8 + Math.random() * .4; g.gain.value = .3 * clamp(1 - dist / 700, 0, 1); s.connect(g); g.connect(this.out); g.connect(this.verb); s.start(); }
