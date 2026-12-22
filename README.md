@@ -1,6 +1,11 @@
 # Dead Air Grand Prix
 
-A PlayStation 1 style racing game for Quest headsets, with simulated driving and one long, strange circuit. It runs in the browser: open the page in the Quest's own Browser app and press **Enter VR**, or play it on a normal screen. A computer's browser shown on a virtual display inside the headset can't do VR or see the Quest controllers. The controls are also shown in the game, before your first start and under CONTROLS.
+A PlayStation 1 style racing game for Quest headsets, with simulated driving and a set of strange places to race through. It runs in the browser: open the page in the Quest's own Browser app and press **Enter VR**, or play it on a normal screen. A computer's browser shown on a virtual display inside the headset can't do VR or see the Quest controllers. The controls are also shown in the game, before your first start and under CONTROLS.
+
+## Circuits
+
+- **The Drained Sea**: three laps through a dead broadcast town, a wood and an empty sea bed.
+- **Hotel Insomnia**: one lap of just over two minutes through a hotel built for giants.
 
 ## Controls
 
@@ -25,8 +30,8 @@ Hold the brake when stopped to reverse (automatic gears).
 No build step, no libraries, no downloaded assets. Serve the folder over HTTPS (or localhost) and open `index.html`.
 
 - `js/car.js` rigid body, four sprung wheels, combined-slip tyres with load sensitivity and heat, clutch, six-speed box, limited-slip differential, aero. The player's car runs at 500 Hz and rivals run the same model at 250 Hz.
-- `js/track.js` the circuit, its surfaces and the racing line. `js/driver.js` the rivals.
-- `js/world.js` the scenery, lamps and sky. `js/tex.js` every texture, painted in code at 64x64 in 16 colours.
+- `js/tracks.js` the list of circuits. `js/track.js` turns a circuit's plan into a road, its surfaces and the racing line. `js/driver.js` the rivals.
+- `js/world.js` The Drained Sea's scenery, lamps and sky. `js/realm.js` what the other places share; `js/hotel.js` Hotel Insomnia. Worlds are built off the main thread (`js/build.js`, `js/loader.js`). `js/tex.js` every texture, painted in code at 64x64 in 16 colours.
 - `js/render.js` the PS1 look: vertex snapping, affine texturing, 5-bit colour with the console's dither matrix, vertex fog, and the CRT pass.
 - `js/models.js`, `js/ui.js`, `js/input.js`, `js/audio.js`, `js/main.js` cars and cockpit, screens, controls, synthesised sound, and the game loop.
 
@@ -34,4 +39,6 @@ In a headset, one game pixel covers the same angle as a pixel of a 320x240 pictu
 
 ## Tests
 
-`node test/car.js` checks the car against real-world figures and has rivals lap the circuit. `node test/world.js` checks the scenery. `test/play.mjs`, `test/look.mjs` and `test/vr.mjs` drive the page in Chrome, the last through Meta's WebXR emulator.
+`node test/car.js` checks the car against real-world figures and has rivals lap the circuit. `node test/world.js <n>` checks a circuit's scenery and `node test/lap.mjs <n>` times rivals round it. `node test/race.mjs <n>` races it to the flag and takes stills. `test/play.mjs`, `test/look.mjs` and `test/vr.mjs` drive the page in Chrome, the last through Meta's WebXR emulator.
+
+Run `node test/version.mjs` before every release, so browsers fetch the new files.
