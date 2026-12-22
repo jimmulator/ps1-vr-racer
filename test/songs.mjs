@@ -9,4 +9,5 @@ let bad = 0; for (const i of [1, 2, 3, 4, 5, 0]) {
     return { ms, secs: +(z - a).toFixed(2), fits: z <= b.duration, live: +live.toFixed(3), seam: +seam.toFixed(3), most: +most.toFixed(3) };
   }, i); const ok = !o.fail && o.fits && o.live > .005 && o.seam <= Math.max(.05, o.most); if (!ok) bad++; console.log(ok ? 'ok  ' : 'BAD ', i, JSON.stringify(o));
 }
+const r = await p.evaluate(async () => { const S = GAME.snd, was = S.tape; S.restart(); const now = S.tape; return { fresh: now !== was && now.s.buffer === was.s.buffer && now.t >= was.t + 1, loops: now.s.loop && now.s.loopEnd === was.s.loopEnd, same: S.cur === 0 }; }); const good = r.fresh && r.loops && r.same; if (!good) bad++; console.log(good ? 'ok  ' : 'BAD ', 'restart', JSON.stringify(r));
 await done(); process.exit(bad ? 1 : 0);
