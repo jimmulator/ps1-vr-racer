@@ -293,4 +293,47 @@ const thought = () => record({ bpm: 166, bars: PARTS[7], seed: 71, room: .36, fe
   }
 });
 
-export const SONGS = { sea: deadAir, hotel, snow, garden, carnival, said, thought };
+// 7. The Singularity. One tune, on a quiet evening, whose tempo doubles, and then keeps doubling.
+// Past a point no one could play it, so it is stacked the way a barber's pole is: as each layer gets
+// too fast to follow it fades, and a slower one is already coming up underneath, so it speeds up and
+// climbs for ever. At the horizon time stretches until nothing moves. What comes after is the same
+// tune turned upside down. RISE is where each place on the road begins, in seconds.
+const RISE = [0, 25, 50, 80, 95, 140];
+const singularity = () => {
+  const [, A, B, C, D, END] = RISE, R = rng(94), r0 = 1.4, twice = 10, LN = Math.LN2, pick = a => a[Math.floor(R() * a.length)], plan = Array.from({ length: END }, () => []);
+  const at = (T, fn) => { const k = Math.floor(T); if (T >= 0 && k < END) plan[k].push([T - k, fn]); };
+  // Beats gone by at time T, and the time of a given beat.
+  const rate = T => T < A ? r0 : T < B ? r0 * 2 ** ((T - A) / (B - A)) : 2 * r0 * 2 ** ((T - B) / twice);
+  const beats = T => { let v = r0 * Math.min(T, A); if (T > A) v += (rate(Math.min(T, B - 1e-9)) - r0) * (B - A) / LN; if (T > B) v += (rate(T) - 2 * r0) * twice / LN; return v; };
+  const when = q => { let a = 0, z = C + 1; for (let i = 0; i < 40; i++) { const m = (a + z) / 2; if (beats(m) < q) a = m; else z = m; } return a; };
+  const TUNE = [[0, 69, 1.5], [1.5, 72, .5], [2, 74, 1], [3, 72, 1], [4, 69, 1.5], [5.5, 67, .5], [6, 65, 2], [8, 67, 1.5], [9.5, 69, .5], [10, 72, 1], [11, 70, 1], [12, 69, 1], [13, 67, 1], [14, 65, 2]];
+  const NOW = [[41, [57, 60, 62, 67]], [38, [57, 60, 64, 65]], [34, [58, 62, 65, 69]], [36, [58, 60, 65, 67]]], NEW = [[45, [57, 61, 64, 71]], [42, [57, 61, 64, 68]], [38, [57, 62, 66, 69]], [40, [56, 59, 64, 69]]];
+  // The last ordinary day, and then a little faster. Same tune, more and more people playing it.
+  const turns = Math.ceil(beats(B) / 16); for (let m = 0; m < turns; m++) {
+    for (const [q, n, l] of TUNE) { const T = when(m * 16 + q), u = clamp((T - A) / (B - A), 0, 1), len = l / rate(T); if (T >= B) continue; at(T, (d, t) => { d.hit('keys', t, .3, { n, d: Math.min(2.3, len * 1.3), re: .2, dl: .15, rv: .35 }); if (T > 11) d.hit('pipe', t, .06 + u * .08, { n, d: len * .95, at: .03, re: .08, pan: -.4, rv: .5 }); if (u > .2) d.hit('toy', t, .1 * u + .06, { n: n + 12, pan: .4, dl: .2, rv: .3 }); if (u > .6) d.hit('saw', t, .09, { n, d: len * .9, re: .05, lp: 1800, off: .5, pan: .1 }); }); }
+    for (let c = 0; c < 4; c++) for (let h = 0; h < 4; h++) { const T = when(m * 16 + c * 4 + h), [root, ch] = NOW[c], u = clamp((T - A) / (B - A), 0, 1), r = rate(T); if (T >= B) continue;
+      at(T, (d, t) => { if (h === 0) { d.pad('strings', t, 4.6 / r, ch, .035 + u * .025, { lp: 700, cut2: 900 + u * 2200 }); } if (T > 5 && (h === 0 || h === 2)) d.hit('bass', t, .42, { n: root + (h && root < 40 ? 7 : 0), d: 1.8 / r, re: .1 }); d.hit('harp', t + .5 / r, .11, { n: ch[[0, 2, 1, 3][h]], pan: .5 - h * .3, rv: .4 });
+        if (T > 11 && u === 0) d.beat(t, .25 / r, h & 1 ? 'b.b.' : 'k...', .8); if (u > 0) { d.beat(t, .25 / r, (u < .5 ? ['K...', 'R..k', '..K.', 'R...'] : ['K...', 'S..s', '..K.', 'S..s'])[h], .5 + u * .35); d.beat(t, .25 / r, u < .4 ? 'h.h.' : 'h.hh', .4 + u * .35); } }); }
+  }
+  for (let T = 0; T < B; T += .55 + R() * .9) { const u = clamp(1 - (T - A + 6) / 14, 0, 1), pan = R() < .5 ? -.8 : .7; if (u) at(T, (d, t) => { for (let i = 0; i < 4; i++) d.hit('tick', t + i * .045, .035 * u, { n: 82, pan, rv: .3 }); }); }
+  // Every Tuesday a century: the barber's pole. The key climbs a minor third at a time as well.
+  const key = T => 3 * Math.floor((T - B) / (C - B) * 8 - 1e-6), wrap = (n, lo) => lo + (((n - lo) % 12) + 12) % 12, LINE = 'K...S..s..K.S..s';
+  for (let j = -6; j <= 2; j++) for (let m = Math.ceil(beats(B) * 2 ** j * 4 - 1e-6); ; m++) { const T = when(m / 4 / 2 ** j); if (T >= C - .02) break; const r = rate(T) * 2 ** j, w = Math.exp(-((Math.log2(r / 2.6) / .95) ** 2)), u = (T - B) / (C - B); if (w < .06 || T < B) continue; const i = ((m % 64) + 64) % 64, [root, ch] = NOW[i >> 4], up = key(T), g = w * (.7 + .4 * u);
+    at(T, (d, t) => { const c = LINE[i % 16]; if (c !== '.') d.beat(t, .1, c, .8 * g); if (!(i & 1)) d.beat(t, .1, i % 8 === 6 ? 'o' : 'H', .6 * g); const inst = ['pipe', 'toy', 'keys', 'saw', 'blip', 'glass'][Math.min(5, Math.floor(u * 4 + R() * 2.4))], len = Math.max(.05, .22 / r); d.hit(inst, t, .17 * g, { n: wrap(ch[(i * 3) % 4] + up, 66) + (i % 3 === 0 ? 12 : 0), ...(inst === 'glass' || inst === 'toy' || inst === 'keys' ? {} : { d: len, re: len * .3, off: inst === 'saw' ? .5 : 0 }), lp: 1500 + 3500 * u, pan: ((i * 5) % 9) / 4.5 - .9, dl: .12, rv: .2 }); if (i % 4 === 0) { const q = i / 4, note = TUNE.find(e => e[0] === q); if (note) d.hit('vibes', t, .22 * g, { n: wrap(note[1] + up, 69), dl: .2, rv: .3 }); } if (i % 8 === 0) d.hit('bass', t, .42 * w, { n: wrap(root + up, 33), d: Math.max(.12, 1.7 / r), re: .06 }); }); }
+  // A chord that rises without getting any higher: each voice comes in low, fades out high.
+  const VO = 12; for (let i = 0; i < (C - B) / 2.5 + VO / 2.5; i++) { const T = B - VO / 2 + i * 2.5; if (T < B - 4 || T + VO * .75 > C + 4) continue; at(T, (d, t) => { const u = clamp((T - B) / (C - B), 0, 1); d.bend('strings', t, Math.min(VO, C - T), 45 + (i % 3) * 4, 45 + (i % 3) * 4 + 36, .05 + .07 * u, { at: Math.min(VO, C - T) * .5, re: Math.min(VO, C - T) * .3, lp: 2600, pan: (i % 3 - 1) * .7, rv: .4 }); d.bend('aah', t, Math.min(VO, C - T), 57 + (i % 3) * 4, 57 + (i % 3) * 4 + 30, .03 + .06 * u, { at: Math.min(VO, C - T) * .5, re: Math.min(VO, C - T) * .3, pan: (1 - i % 3) * .7, rv: .6 }); }); }
+  at(C - 6, (d, t) => d.hit('noise', t, .14, { d: 6, at: 5.8, re: .15, loop: 1, lp: 300, cut2: 9000, rv: .4 }));
+  // The horizon: the same beat, each one further from the last, lower and longer, until none comes.
+  for (let T = C, gap = .07, i = 0; T < C + (D - C) * .62; T += gap, gap *= 1.24, i++) { const u = (T - C) / (D - C); at(T, (d, t) => { d.hit('kick', t, .8 * (1 - u), { rate: 1 / (1 + u * 1.6), rv: .4 + u }); for (const [v, n] of [77, 72, 69, 65].entries()) d.hit('glass', t, .13 * (1 - u), { n: n - u * 20, pan: v / 1.5 - 1, rv: .8 }); d.hit('saw', t, .1 * (1 - u), { n: 53 - u * 14, d: Math.max(.06, gap * .8), re: gap * .4, lp: 2600 * (1 - u) + 250, rv: .6 }); }); }
+  at(C, (d, t) => { d.hit('noise', t, .16, { d: 5, at: .004, re: 4.9, loop: 1, lp: 8000, cut2: 200, rv: .6 }); d.hit('strings', t, .2, { n: 53, to: 29, d: (D - C) * .6, at: .01, re: (D - C) * .5, loop: 1, lp: 1800, cut2: 200, rv: .5 }); });
+  // After. The old tune, mirrored: every step up is now a step down. Nothing is in a hurry.
+  const slow = (END - D - 2) / 32; at(D - 2.5, (d, t) => d.pad('ooh', t, 7, [57, 64, 71], .09, { at: 4, re: 2.5, rv: 1 }));
+  for (const m of [0, 1]) { for (const [q, n, l] of TUNE) { const T = D + (m * 16 + q) * slow, k = 138 - n; at(T, (d, t) => { d.hit('glass', t, .32, { n: k + 12, dl: .3, rv: .8, pan: .2 }); d.hit('ooh', t, .13, { n: k, d: l * slow * 1.25, at: .25, re: .5, loop: 1, rv: .8, off: R() * 2 }); if (m) { d.hit('keys', t, .22, { n: k, d: 2.3, re: .4, rv: .5, pan: -.2 }); d.hit('aah', t, .09, { n: k + 12, d: l * slow * 1.2, at: .3, re: .6, loop: 1, rv: .9, pan: -.4 }); } }); }
+    for (let c = 0; c < 4; c++) { const T = D + (m * 16 + c * 4) * slow, [root, ch] = NEW[c]; at(T, (d, t) => { d.pad('strings', t, slow * 5, ch, .07, { lp: 700, cut2: m ? 2600 : 1500 }); d.pad('aah', t, slow * 5, ch.map(n => n + 12), .035 + m * .02, { rv: 1 }); d.hit('bass', t, .45, { n: root, d: slow * 3.6, re: 1, rv: .2 }); d.hit('kick', t, .5, { lp: 200, rv: .5 }); });
+      for (let h = 0; h < 16; h++) if (m || h % 2 === 0) at(T + h * slow / 4, (d, t) => { d.hit('harp', t, h % 4 ? .13 : .18, { n: ch[(h * 3) % 4] + 12 + (h % 5 === 0 ? 12 : 0), pan: Math.sin(h * 1.3) * .8, dl: .25, rv: .5 }); if (m && h % 8 === 4) d.hit('rim', t, .12, { rv: .8 }); if (m && h === 10) d.hit('kick', t, .35, { lp: 200, rv: .5 }); }); } }
+  for (let T = D + 8; T < END - 2; T += .9 + R() * 1.6) { const n = pick([76, 81, 83, 85, 88]), pan = R() * 1.8 - .9; at(T, (d, t) => { for (let i = 0; i < 4; i++) d.hit('box', t + i * .06, .04, { n: n + 12, pan, rv: .8 }); }); }
+  // Handed to the desk a second at a time.
+  return record({ bpm: 120, bars: END, beats: 2, seed: 95, echo: .75, feed: .42, room: .42, kit: ['kick', 'snare', 'brush', 'rim', 'hat', 'open', 'tick', 'noise', 'blip', 'toy', 'pipe', 'box', 'vibes', 'glass', 'keys', 'harp', 'bass', 'ooh', 'aah', 'strings', 'saw'] }, (d, k, t) => { for (const [o, fn] of plan[k]) fn(d, t + o); });
+};
+
+export const SONGS = { sea: deadAir, hotel, snow, garden, carnival, said, thought, singularity };
