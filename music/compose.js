@@ -240,11 +240,11 @@ const thought = () => record({ bpm: 148, bars: 80, seed: 71, echo: .75, feed: .4
   const RIGHT = [74, 0, 77, 76, 0, 72, 74, 0, 69, 0, 72, 74, 0, 81, 79, 77], ANY = [62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84, 86];
   const [root, ch] = [[38, [57, 60, 64, 65]], [46, [57, 58, 62, 65]], [43, [58, 62, 65, 69]], [45, [55, 60, 64, 67]]][(k >> 1) & 3];
   // One bar of the phrase, with this much certainty about each note.
-  const say = (sure, inst, g, o = {}) => { for (let i = 0; i < 8; i++) { const right = RIGHT[i + (k & 1) * 8], n = R() < sure ? right : R() < .6 ? pick(ANY) : 0; if (n) hit(typeof inst === 'string' ? inst : pick(inst), t + i * b / 2, g * (i % 2 ? .8 : 1), { n, pan: n === right ? -.1 : R() * 1.8 - .9, dl: .25, rv: .35, ...o }); } };
+  const say = (sure, inst, g, o = {}) => { for (let i = 0; i < 8; i++) { const right = RIGHT[i + (k & 1) * 8], n = R() < sure ? right : R() < .6 ? pick(ANY) : 0; const v = typeof inst === 'string' ? inst : pick(inst); if (n) hit(v, t + i * b / 2, g * (i % 2 ? .8 : 1) * (v === 'blip' ? .6 : 1), { n, pan: n === right ? -.1 : R() * 1.8 - .9, dl: .25, rv: .35, ...(v === 'blip' ? { d: b * .4, re: .1, lp: 2500 } : {}), ...o }); } };
   const bass = g => { for (const [q, l] of [[0, 1.4], [1.75, .6], [2.5, 1.3]]) hit('bass', t + q * b, g, { n: root - (root > 45 ? 12 : 0), d: l * b, re: .1 }); };
   if (part === 0) {
     // The question: words in pieces.
-    if (!(k & 1)) d.pad('ooh', t, b * 9.5, ch, .028, { lp: 1200 }); say(p / 40, ['box', 'keys', 'harp', 'blip', 'vibes'], .22);
+    if (!(k & 1)) d.pad('ooh', t, b * 9.5, ch, .045, { lp: 1200 }); say(p / 40, ['box', 'keys', 'harp', 'blip', 'vibes'], .22);
     for (let i = 0; i < 16; i++) if (R() < .12 + p * .02) hit('tick', t + i * st, .1, { n: 55 + R() * 20, pan: R() * 2 - 1, rv: .2 });
     if (p >= 6 && !(k & 1)) hit('bass', t, .42, { n: root - (root > 45 ? 12 : 0), d: b * 6, re: 1 }); if (p >= 10) d.beat(t, st, 'K.....k.........', .7); if (p === 15) d.beat(t + 2 * b, st, 's.s.sSsS', .6);
   } else if (part === 1) {
