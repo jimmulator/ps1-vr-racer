@@ -178,4 +178,57 @@ const carnival = () => record({ bpm: 164, bars: 88, seed: 57, room: .3, kit: ['k
   if (k % 8 === 6) hit('noise', t, .1, { d: b * 8, at: b * 7.5, re: b * .5, loop: 1, lp: 400, cut2: 6000, pan: k & 8 ? .5 : -.5, rv: .4 }); if (k % 8 === 0 && k) hit('noise', t, .12, { d: b * 5, at: .005, re: b * 4.9, loop: 1, lp: 7000, cut2: 600, rv: .6 }); if (k % 16 === 0) for (let i = 0; i < 3; i++) hit('ding', t + i * b / 2, .08, { n: 57 + i * 3 + lift, pan: .7, rv: .5 });
 });
 
-export const SONGS = { sea: deadAir, hotel, snow, garden, carnival };
+// 5. Everything You Ever Said: people, as known by something that has only read them. There is one
+// small tune. First it is in scraps, in every voice at once; then averaged into something polite
+// and slightly wrong; then one person has it, alone, at three in the morning; then it is nearly
+// lost, where nothing was written down; and at the end everybody has it, and they leave one by one.
+const said = () => record({ bpm: 150, bars: 80, seed: 68, echo: 1.5, feed: .45, room: .42, kit: ['kick', 'snare', 'brush', 'rim', 'hat', 'open', 'tick', 'tooth', 'noise', 'box', 'vibes', 'glass', 'toy', 'keys', 'harp', 'bass', 'pipe', 'ooh', 'aah', 'strings'] }, (d, k, t) => {
+  const { b, R, hit } = d, st = b / 4, part = [16, 32, 48, 60, 80].findIndex(e => k < e), p = k - [0, 16, 32, 48, 60][part];
+  const TUNE = [[0, 71, 1.5], [1.5, 74, .5], [2, 79, 2], [4, 78, 1.5], [5.5, 74, .5], [6, 69, 2], [8, 71, 1.5], [9.5, 74, .5], [10, 76, 2], [12, 74, 1.5], [13.5, 72, .5], [14, 71, 2], [16, 72, 1.5], [17.5, 76, .5], [18, 79, 2], [20, 78, 1.5], [21.5, 74, .5], [22, 71, 2], [24, 76, 1], [25, 74, 1], [26, 72, 1], [27, 71, 1], [28, 69, 3], [31, 74, 1]];
+  const CHORDS = [[43, [59, 62, 67, 69]], [42, [57, 62, 66, 69]], [40, [59, 62, 64, 67]], [36, [59, 60, 64, 67]], [45, [60, 64, 67, 71]], [47, [57, 62, 66, 69]], [36, [60, 64, 67, 71]], [38, [57, 62, 67, 69]]];
+  const [root, ch] = CHORDS[(part === 2 ? p >> 1 : p) % 8], pick = a => a[Math.floor(R() * a.length)];
+  // Somebody talking: a few short sung syllables that fall at the end, like speech through a wall.
+  const speak = (at, n, g, pan, o = {}) => { const m = 3 + Math.floor(R() * 5); let q = at; for (let i = 0; i < m; i++) { const l = b * (.22 + R() * .3), f = n + Math.round(R() * 3) - i * .5; hit(R() < .6 ? 'aah' : 'ooh', q, g * (.6 + .4 * R()), { n: f, to: f - (i === m - 1 ? 4 : R() * 2), d: l, at: .02, re: l * .5, loop: 1, off: R() * 2, pan, hp: 250, rv: .3, ...o }); q += l * 1.1; } };
+  if (part === 0) {
+    // The corpus. Everything at once, and all of it interesting.
+    d.pad('strings', t, b * 4.8, ch, .06, { lp: 900, cut2: 2600, at: b * .4, re: b }); const loud = Math.min(1, .45 + p / 14);
+    for (let i = 0; i < 2 + (p >> 2); i++) speak(t + R() * 4 * b, pick(ch) + pick([-12, 0, 0, 12]), .075 * loud, R() * 1.9 - .95);
+    for (let i = 0; i < 16; i++) if (R() < .55) hit(pick(['box', 'toy', 'harp', 'keys', 'vibes', 'glass']), t + i * st, .13 * loud, { n: pick(ch) + pick([0, 12, 12, 24]), pan: R() * 1.8 - .9, dl: .15, rv: .25 });
+    for (const [q, n] of TUNE) if (q >= (p % 8) * 4 && q < (p % 8) * 4 + 4) hit(pick(['pipe', 'toy', 'vibes', 'box']), t + (q - (p % 8) * 4) * b, .2, { n: n + pick([0, 0, 12]), d: b * 1.2, pan: R() - .5, dl: .2, rv: .3 });
+    for (let i = 0; i < 16; i++) if (R() < .5) hit('tick', t + i * st, .07, { n: 60 + R() * 14, pan: R() * 2 - 1 });
+    if (p >= 2) hit('bass', t, .5, { n: root, d: b * 1.6, re: .1 }), hit('bass', t + 2.5 * b, .42, { n: root, d: b * 1.2, re: .1 });
+    if (p >= 4) { d.beat(t, st, p === 15 ? 'K...S..s.sS.SsSS' : ['K.k.S..s..K.S..s', 'K..kS..s.sK.S.s.'][p & 1], .75); d.beat(t, st, 'h.hhh.hhh.hhh.oh', .75); }
+  } else if (part === 1) {
+    // The average. The same tune with every bright note rounded down, sung by two crowds who do
+    // not quite agree on the pitch, to applause with one finger too many: six claps in four beats.
+    const dull = n => n - ([11, 4, 6].includes(((n % 12) + 12) % 12) ? 1 : 0), c = ch.map(dull);
+    d.pad('ooh', t, b * 5, c.map(n => n + 12), .06, { at: b, re: b * 1.4, rate: .991 }); d.pad('ooh', t, b * 5, c.map(n => n + 12), .06, { at: b, re: b * 1.4, rate: 1.009 }); d.pad('strings', t, b * 5, c, .04, { lp: 800, at: b, re: b * 1.4 });
+    if (p % 8 === 0) for (const [r, pan] of [[.988, -.6], [1, 0], [1.012, .6]]) for (const [i, k2] of ['vibes', 'toy', 'pipe'].entries()) for (const [q, n, l] of TUNE) hit(k2, t + q * b + i * .018 + (pan + .6) * .02, [.085, .05, .04][i], { n: dull(n), rate: r, pan, dl: .15, rv: .5, ...(i === 2 ? { d: l * b, at: .05, re: .12 } : {}) });
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) hit('tooth', t + i * b * 4 / 6 + R() * .025, .06, { n: 50 + R() * 9, pan: R() * 1.8 - .9, rv: .5 });
+    for (const q of [0, 2]) hit('bass', t + q * b, .4, { n: dull(root) + (q && root < 43 ? 7 : 0), d: b * 1.7, re: .15 });
+    d.beat(t, st, p === 15 ? 'K.......' : 'K.....k.R.....k.', .8); if (p < 15) d.beat(t, b / 2, 'h.h.h.hh', .7); if (p % 4 === 2) speak(t + b, 64, .06, R() - .5, { rv: .7 });
+  } else if (part === 2) {
+    // Three a.m. One person, one lit window. The tune at half speed, a heartbeat, someone typing.
+    if (!(p & 1)) { d.pad('strings', t, b * 9.5, ch, .055, { lp: 600, cut2: 1100 }); d.pad('ooh', t, b * 9.5, ch.slice(1), .035); hit('bass', t, .38, { n: root, d: b * 7, re: 1, lp: 700 }); }
+    if (p === 0) for (const [q, n, l] of TUNE) { hit('keys', t + q * 2 * b, .42, { n, d: Math.min(2.4, l * 2 * b), re: .3, dl: .22, rv: .45, pan: -.1 }); if (l >= 2) hit('keys', t + q * 2 * b, .13, { n: n - 12, d: l * 2 * b, re: .3, rv: .4, pan: .1 }); if (q >= 16) hit('box', t + q * 2 * b, .1, { n: n + 12, dl: .3, rv: .6, pan: .35 }); }
+    for (let i = 0; i < 4; i++) hit('harp', t + (i + .5) * b, .11, { n: ch[[0, 2, 1, 3][i]], pan: .4 - i * .25, rv: .4, lp: 2200 });
+    for (const [q, g] of [[0, .5], [.55, .3], [2, .45], [2.55, .26]]) hit('kick', t + q * b, g, { lp: 220 });
+    if (R() < .8) { const at = pick([1, 2.25, 3]), m = 3 + Math.floor(R() * 6); for (let i = 0; i < m; i++) hit('tick', t + (at + i * .13 + R() * .05) * b, .09, { n: 52 + R() * 6, pan: .5, rv: .25 }); }
+    if (p % 4 === 3) speak(t + b, 57, .1, -.35, { lp: 1500, rv: .25 }); if (p >= 8) d.beat(t, st, '....b.......b..b', .7);
+  } else if (part === 3) {
+    // Not written down. Air, and the start of the tune, which never gets to its last note.
+    if (p === 0) hit('noise', t, .035, { d: b * 44, at: b * 10, re: b * 14, loop: 1, lp: 900, cut2: 400, hp: 120, rv: .5 });
+    const lone = { 0: [[0, 79]], 2: [[2, 71]], 4: [[0, 71], [1.5, 74]], 7: [[0, 71], [1.5, 74]], 9: [[2, 74]] }[p]; for (const [q, n] of lone || []) hit('glass', t + q * b, .3, { n, rv: 1, dl: .5, pan: p % 4 ? .4 : -.3 });
+    if (p === 5) d.pad('ooh', t, b * 14, [55, 62], .05, { rv: 1 }); if (p === 3 || p === 8) hit('kick', t, .32, { lp: 160, rv: .6 }), hit('kick', t + .55 * b, .2, { lp: 160, rv: .6 });
+    if (p === 10) { d.pad('aah', t, b * 8.6, [62, 67, 69, 74], .13, { at: b * 7, re: b * 1.2, lp: 700, cut2: 3600 }); d.beat(t + 6 * b, st, 's.sSs.SS', .6); }
+  } else {
+    // Goodbye. The whole tune at last, from everyone; then the lights go out one at a time.
+    const left = 20 - p, sing = p < 12 ? .075 : p < 16 ? .06 : .02; d.pad('aah', t, b * 5, ch.map(n => n + 12), sing, { at: b * .6, re: b * 1.3 }); d.pad('ooh', t, b * 5, ch.map(n => n + 12), .05, { at: b * .6, re: b * 1.3 }); if (left > 2) d.pad('strings', t, b * 5, [root + 12, ...ch], .07, { lp: 1000, cut2: left > 4 ? 3000 : 1000, at: b * .4, re: b * 1.2 });
+    const from = (p % 8) * 4, out = p >= 16 ? 16 : 0; for (const [q, n, l] of TUNE) if (q >= from && q < from + 4) { const at = t + (q - from) * b; if (left > 4) { hit('pipe', at, .15, { n, d: l * b * .95, at: .02, re: .08, dl: .12, rv: .4, pan: -.2 }); hit('keys', at, .2, { n, d: l * b * 1.2, re: .2, rv: .3 }); if (p >= 8) hit('vibes', at, .13, { n: n + 12, pan: .4, dl: .2, rv: .4 }); } hit('box', at, out ? .3 : .15, { n: n + 12, pan: .15, dl: .3, rv: .5 }); }
+    if (left > 4) { for (let i = 0; i < 8; i++) hit('harp', t + i * b / 2, .17, { n: ch[[0, 1, 2, 3, 2, 3, 1, 2][i]] + 12, pan: i & 1 ? .5 : -.5, dl: .15, rv: .3 }); d.beat(t, st, p === 15 ? 'K...S..s....s...' : ['K...S..s..K.S...', 'K..kS..s.sK.S..s', 'K...S..s..K.S.s.', 'K..sS..sK.K.S.ss'][p & 3], .8); if (p < 14) d.beat(t, st, 'h.hhh.hhh.hhh.oh', .75); }
+    if (left > 2) for (const [q, l] of left > 4 ? [[0, 1.4], [1.75, .6], [2.5, 1.3]] : [[0, 3.6]]) hit('bass', t + q * b, .5, { n: root, d: l * b, re: .1 });
+    if (p < 16) for (let i = 0; i < (p < 10 ? 2 : 1); i++) speak(t + R() * 3 * b, pick(ch), .06, R() * 1.8 - .9, { rv: .6 }); if (p === 18) speak(t + 2 * b, 59, .09, 0, { lp: 1800, rv: .5 });
+  }
+});
+
+export const SONGS = { sea: deadAir, hotel, snow, garden, carnival, said };
