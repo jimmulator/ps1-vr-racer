@@ -9,6 +9,10 @@ A PlayStation 1 style racing game for Quest headsets, with simulated driving and
 - **Snow on Channel 3**: one lap through a frozen country of buried televisions, ending at night on a lake of ice. The ice has less grip.
 - **The Garden Looks Back**: one lap from a croquet lawn, past flowers with eyes, through a canyon of gums and teeth, across a lake of milk and under giant mushrooms.
 
+## Quest app
+
+`app/dead-air.apk` puts the game in the headset's library and opens it straight in VR. It loads this site, so new circuits arrive without reinstalling. With developer mode on and the headset plugged in: `adb install -r app/dead-air.apk`. It was made with Meta's Bubblewrap (package `com.jimmulator.deadair`, immersive mode) and only opens while `https://jimmulator.github.io/.well-known/assetlinks.json` vouches for its signing key.
+
 ## Controls
 
 | | Quest controllers | Keyboard | Gamepad |
