@@ -17,7 +17,7 @@ A PlayStation 1 style racing game for Quest headsets, with simulated driving and
 
 ## Quest app
 
-`app/dead-air.apk` puts the game in the headset's library and opens it straight in VR. It loads this site, so new circuits arrive without reinstalling. With developer mode on and the headset plugged in: `adb install -r app/dead-air.apk`. It was made with Meta's Bubblewrap (package `com.jimmulator.deadair`, immersive mode) and only opens while `https://jimmulator.github.io/.well-known/assetlinks.json` vouches for its signing key.
+`app/dead-air.apk` puts Dead Air in the headset's library and opens straight in VR, in the room with the old television (https://jimmulator.github.io/), where this game is one of the channels. It loads the site, so new games and circuits arrive without reinstalling. With developer mode on and the headset plugged in: `adb install -r app/dead-air.apk`. It was made with Meta's Bubblewrap (package `com.jimmulator.deadair`, immersive mode) and only opens while `https://jimmulator.github.io/.well-known/assetlinks.json` vouches for its signing key.
 
 ## Controls
 
