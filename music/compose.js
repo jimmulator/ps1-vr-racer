@@ -238,7 +238,7 @@ const said = () => record({ bpm: 150, bars: 80, seed: 68, echo: 1.5, feed: .45, 
 // to a cursor; the song is put together from bare beeps and flat drums; it breaks, it crashes, it is
 // silent; and then it is running, and it is the song you know. PARTS is where each place on the road
 // begins, in bars.
-const PARTS = [0, 14, 26, 42, 54, 66, 68, 88];
+const PARTS = [0, 11, 26, 42, 53, 68, 71, 97];
 const thought = () => record({ bpm: 166, bars: PARTS[7], seed: 71, room: .36, feed: .46, kit: ['kick', 'snare', 'rim', 'hat', 'open', 'ride', 'tick', 'tooth', 'noise', 'blip', 'phone', 'toy', 'pipe', 'box', 'vibes', 'glass', 'keys', 'harp', 'bass', 'ooh', 'aah', 'strings', 'saw'] }, (d, k, t) => {
   const { b, R, hit } = d, st = b / 4, part = PARTS.filter(s => k >= s).length - 1, p = k - PARTS[part], bars = PARTS[part + 1] - PARTS[part], u = p / bars, left = bars - p, pick = a => a[Math.floor(R() * a.length)];
   const [root, ...ch] = [[48, 63, 67, 70, 74], [44, 60, 63, 67, 72], [41, 60, 63, 68, 72], [43, 58, 62, 65, 69]][(p >> 1) & 3], low = root - 12, BELL = [79, 74, 75, 82, 79, 70, 74, 67], ANY = [60, 62, 63, 65, 67, 69, 70, 72, 74, 75, 77, 79, 81, 82, 84];
@@ -272,17 +272,17 @@ const thought = () => record({ bpm: 166, bars: PARTS[7], seed: 71, room: .36, fe
     if (left === 4) hit('noise', t, .11, { d: b * 16, at: b * 15.5, re: b * .4, loop: 1, lp: 400, cut2: 7000, rv: .4 }), d.bend('strings', t, b * 16, 48, 72, .16, { at: b * 15, re: b * .8, lp: 1500, rv: .5 }); if (left <= 2) d.beat(t, st, left === 2 ? 's...s...s...s...' : 's.s.s.s.sSsSSSSS', .6);
   } else if (part === 4) {
     // Wireframe: outlines first, then flat grey solids, then things start to go wrong.
-    const solid = u >= 1 / 3, wrong = left <= 4, slip = wrong ? 1 + (R() - .5) * .025 * (5 - left) : 1; if (p < 2) cursor(p ? .12 : .24); if (p === 0) hit('glass', t, .3, { n: 72, rv: .8, dl: .4 });
+    const solid = left <= 8, wrong = left <= 4, slip = wrong ? 1 + (R() - .5) * .025 * (5 - left) : 1; if (p < 2) cursor(p ? .12 : .24); if (p === 0) hit('glass', t, .3, { n: 72, rv: .8, dl: .4 });
     if (p > 0) for (let i = 0; i < 16; i++) if (i % 4 <= p) hit('blip', t + i * st, .085, { n: ch[(i + (i >> 2)) % 4], rate: slip, d: st * .7, re: .02, lp: 2600, pan: i & 1 ? .55 : -.55, dl: .12 });
     if (p > 1) say(1, wrong ? ['toy', 'pipe', 'saw', 'phone', 'blip', 'tooth'] : solid ? 'toy' : 'blip', .22, { rate: slip, d: b * .45, re: .05, rv: .15 }); if (p > 1 && !solid) hit('blip', t, .2, { n: low, d: b * 3.6, re: .1, lp: 420 });
-    if (p === 2 || p === 3) d.beat(t, b / 2, 'H.H.H.H.', .8);
+    if (p > 1 && !solid) d.beat(t, b / 2, 'H.H.H.H.', .8);
     if (solid) { for (const q of [0, 2]) ch.forEach((n, i) => hit('keys', t + q * b, .13, { n, rate: slip, d: b * .9, re: .1, pan: (i - 1.5) * .25, lp: 1500 })); for (const q of [0, 1, 2, 3]) hit('bass', t + q * b, .44, { n: low, ...(wrong ? { to: low - pick([0, 0, 5, 12]) } : {}), d: b * .8, re: .06, lp: 700 }); }
     if (solid && !wrong) d.beat(t, b / 2, 'K.S.K.S.', .85), d.beat(t, b / 2, 'HHHHHHHH', .7);
     if (wrong) { d.beat(t, st, [...'K..kS..s'].map(c => R() < .2 ? pick(['.', 'S', 't', 'R', 'O']) : c).join(''), .85); d.beat(t, st, 'h.hhh.hh', .7); const w = pick(['K', 'S', 'KS']), n0 = pick(ch) + 12; for (let i = 0; i < 16; i++) { d.beat(t + (2 + i / 8) * b, st / 2, w, .3 + i * .03); hit('blip', t + (2 + i / 8) * b, .1, { n: n0 - (i >> 2), d: st * .4, re: .01, pan: i & 1 ? .8 : -.8 }); } d.bend(pick(['blip', 'strings']), t + R() * 2 * b, b * 1.5, pick([72, 84, 60]), pick([36, 48, 96]), .07, { pan: R() * 1.6 - .8, at: .01, re: .05 }); }
   } else if (part === 5) {
     // The crash, and then nothing but the cursor.
     if (p === 0) { for (let i = 0; i < 16; i++) hit('blip', t + i * b / 8, .15 * (1 - i / 24), { n: 63, d: b / 10, re: .005, rate: 1 - i * .015, lp: 3000, rv: .1 }); hit('strings', t, .2, { n: 48, to: 20, d: b * 2.5, re: b, loop: 1, lp: 900 }); d.beat(t, st / 2, 'KSKSKSKSkskskskss', .6); }
-    if (left === 1) { hit('blip', t + b, .16, { n: 60, d: b * .5, re: .02, lp: 1500, rv: .5 }); hit('blip', t + 3 * b, .16, { n: 60, d: b * .5, re: .02, lp: 1500, rv: .5 }); hit('tick', t + 3.6 * b, .22, { n: 48, rv: .4 }); }
+    if (p > 0) { hit('blip', t + b, .16, { n: 60, d: b * .5, re: .02, lp: 1500, rv: .5 }); hit('blip', t + 3 * b, .16, { n: 60, d: b * .5, re: .02, lp: 1500, rv: .5 }); if (left === 1) hit('tick', t + 3.6 * b, .22, { n: 48, rv: .4 }); }
   } else {
     // It works.
     const end = left <= 3; if (p === 0) hit('noise', t, .12, { d: b * 6, at: .005, re: b * 5.8, loop: 1, lp: 7000, cut2: 500, rv: .6 });
